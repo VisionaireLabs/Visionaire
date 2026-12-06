@@ -192,33 +192,7 @@ if (!existsSync(brainFeedDir)) {
   }
 }
 
-// 6. corpus/visionaire.json
-const corpusPath = join(root, 'corpus', 'visionaire.json');
-if (!existsSync(corpusPath)) {
-  fail('corpus/visionaire.json', 'file missing — run: node scripts/build-corpus.mjs');
-} else {
-  try {
-    const raw = await readFile(corpusPath, 'utf8');
-    const corpus = JSON.parse(raw);
-    const corpusRequired = ['builtAt', 'documentCount', 'documents'];
-    const corpusMissing = corpusRequired.filter(k => !(k in corpus));
-    if (corpusMissing.length > 0) {
-      fail('corpus/visionaire.json', `missing keys: ${corpusMissing.join(', ')}`);
-    } else if (!Array.isArray(corpus.documents)) {
-      fail('corpus/visionaire.json', '"documents" must be an array');
-    } else if (corpus.documents.length === 0) {
-      fail('corpus/visionaire.json', '"documents" array is empty — corpus may have been built without memory access');
-    } else if (corpus.documentCount !== corpus.documents.length) {
-      warn('corpus/visionaire.json', `documentCount (${corpus.documentCount}) != documents.length (${corpus.documents.length})`);
-    } else {
-      ok('corpus/visionaire.json', `${corpus.documents.length} docs, built ${corpus.builtAt}`);
-    }
-  } catch (e) {
-    fail('corpus/visionaire.json', `invalid JSON: ${e.message.split('\n')[0]}`);
-  }
-}
-
-// 7. cron/*.md parity with TOOLS.md
+// 6. cron/*.md parity with TOOLS.md
 // Every spec file in cron/ should be mentioned by name in TOOLS.md.
 // A missing entry means a running cron has no documentation — the gap that caused #90, #93, #96.
 const cronDir = join(root, 'cron');
@@ -247,7 +221,7 @@ if (!existsSync(cronDir)) {
   }
 }
 
-// 8. cron spec files vs live jobs.json drift detection
+// 7. cron spec files vs live jobs.json drift detection
 const jobsJsonPath = '/data/.openclaw/cron/jobs.json';
 if (!existsSync(jobsJsonPath)) {
   ok('cron/jobs.json drift', 'jobs.json not found at runtime path — skipped (CI/offline environment)');

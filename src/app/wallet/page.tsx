@@ -68,7 +68,6 @@ async function safeFetch<T>(url: string, opts?: RequestInit): Promise<T | null> 
     // 5s hard timeout per upstream RPC call. Without this, a single hung
     // public node can stall the entire page render indefinitely.
     const r = await fetch(url, {
-      next: { revalidate: 60 },
       signal: AbortSignal.timeout(5000),
       ...opts,
     });

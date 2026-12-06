@@ -29,9 +29,6 @@ export default function NeuralMap({ data }: { data: Graph }) {
         adj.get(s)?.add(t); adj.get(t)?.add(s);
       });
 
-      let settled = false, lastInteract = 0;
-      const t0 = Date.now();
-
       G = ForceGraph()(elRef.current)
         .graphData(JSON.parse(JSON.stringify(data)))
         .backgroundColor("rgba(0,0,0,0)")
@@ -87,7 +84,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
           }
         })
         .onNodeHover((n: any) => { hoverRef.current = n ? n.id : null; if (elRef.current) elRef.current.style.cursor = n ? "pointer" : "default"; })
-        .onNodeClick((n: any) => { selRef.current = n.id; setSel(n); G.centerAt(n.x, n.y, 600); G.zoom(Math.max(G.zoom(), 4), 600); lastInteract = Date.now(); })
+        .onNodeClick((n: any) => { selRef.current = n.id; setSel(n); G.centerAt(n.x, n.y, 600); G.zoom(Math.max(G.zoom(), 4), 600); })
         .onBackgroundClick(() => { selRef.current = null; setSel(null); });
 
       G.d3Force("charge").strength(-90);
@@ -96,21 +93,11 @@ export default function NeuralMap({ data }: { data: Graph }) {
       const ro = new ResizeObserver(() => { if (elRef.current) { G.width(elRef.current.clientWidth); G.height(elRef.current.clientHeight); } });
       ro.observe(elRef.current);
 
-      const markInteract = () => { lastInteract = Date.now(); };
-      elRef.current.addEventListener("wheel", markInteract, { passive: true });
-      elRef.current.addEventListener("pointerdown", markInteract, { passive: true });
-
-      // ---- living brain: parametric (always renders, never flies off) ----
       setTimeout(() => G.zoomToFit(700, 90), 400);
       setTimeout(() => {
-        const ns = G.graphData().nodes as any[];
         G.zoomToFit(800, 90);
-        settled = true; setReady(true);
+        setReady(true);
       }, 1800);
-
-      G.onEngineTick(() => {
-        if (!settled) return;
-      });
 
       graphRef.current = G;
       (G as any).__ro = ro;

@@ -19,11 +19,9 @@ import { join } from "node:path";
 const ADDR = {
   solana: "dnPzu56bWsomKt2h6mBayYwcfNWjsuxoaZZDNaYnuLS",
   base: "0xc73b84C2015c2EE9B8bF8955533802226e9D239C",
-  cdpHot: "0x2EbE2BDB68845B456667D779BC01d198bed287A3",
   bitcoin: "bc1p778g7uxtkg2jvu9fct5ugxhwq6dfvf9hfu8my0weyfu8vfuntm7qfnwj8f",
 };
 const VIS_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
-const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const SOL_RPC = "https://api.mainnet-beta.solana.com";
 
 async function sf<T>(url: string, opts?: RequestInit): Promise<T | null> {
@@ -53,17 +51,15 @@ async function getOnchain() {
     rpc("getTokenAccountsByOwner", [ADDR.solana, { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, { encoding: "jsonParsed" }]),
     // 2: recent sol txs
     rpc("getSignaturesForAddress", [ADDR.solana, { limit: 8 }]),
-    // 3: base treasury ETH
-    sf<{ result: string }>(SOL_RPC.replace("api.mainnet-beta.solana.com", "mainnet.base.org"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getBalance", params: [ADDR.base, "latest"] }) }),
-    // 4: base token txs
+    // 3: base token txs
     sf<any>(`https://api.basescan.org/api?module=account&action=tokentx&address=${ADDR.base}&page=1&offset=5&sort=desc`),
-    // 5: bitcoin
+    // 4: bitcoin
     sf<any>(`https://mempool.space/api/address/${ADDR.bitcoin}`),
-    // 6: prices
+    // 5: prices
     sf<any>("https://api.coingecko.com/api/v3/simple/price?ids=solana,ethereum,bitcoin&vs_currencies=usd"),
-    // 7: jupiter audit
+    // 6: jupiter audit
     sf<any[]>(`https://datapi.jup.ag/v1/assets/search?query=${VIS_MINT}`),
-    // 8: vesting snapshot
+    // 7: vesting snapshot
     (async () => { try { return JSON.parse(await readFile(join(process.cwd(), "public", "vesting.json"), "utf-8")); } catch { return null; } })(),
   ]);
 
@@ -85,26 +81,25 @@ async function getOnchain() {
   const rawSolTxs = get<any[]>(2, []);
   const solTxs = Array.isArray(rawSolTxs) ? rawSolTxs : [];
 
-  const rawBaseTxs = get<any>(4, null)?.result;
+  const rawBaseTxs = get<any>(3, null)?.result;
   const baseTxs = Array.isArray(rawBaseTxs) ? rawBaseTxs : [];
 
-  const btcData = get<any>(5, null);
+  const btcData = get<any>(4, null);
   const btcSats = btcData ? (btcData.chain_stats?.funded_txo_sum ?? 0) - (btcData.chain_stats?.spent_txo_sum ?? 0) : 0;
   const btcBalance = btcSats / 1e8;
   const btcTxCount = btcData?.chain_stats?.tx_count ?? 0;
 
-  const prices = get<any>(6, null);
+  const prices = get<any>(5, null);
   const solPrice = prices?.solana?.usd ?? 0;
-  const ethPrice = prices?.ethereum?.usd ?? 0;
   const btcPrice = prices?.bitcoin?.usd ?? 0;
 
-  const auditArr = get<any[]>(7, []);
+  const auditArr = get<any[]>(6, []);
   const audit = Array.isArray(auditArr) ? (auditArr.find((d: any) => d.id === VIS_MINT) ?? auditArr[0] ?? null) : null;
   const visPrice = audit?.usdPrice ?? 0;
   const visMcap = audit?.mcap ?? 0;
   const visHolders = audit?.holderCount ?? 0;
 
-  const vesting = get<any>(8, null);
+  const vesting = get<any>(7, null);
   const visToken = tokens.find(t => t.mint === VIS_MINT);
   const visBalance = visToken?.amount ?? 0;
 

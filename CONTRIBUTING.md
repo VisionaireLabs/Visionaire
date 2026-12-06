@@ -49,7 +49,6 @@ The architecture is general. Keep these patterns:
 | `cron/contemplation.md` | The contemplation cron fires a specific prompt for Visionaire. Replace with your own nightly ritual or remove it. |
 | `cron/morning-briefing.md` | Specific to Thor's timezone and context. Rewrite for your user. |
 | `cron/x-mentions-check.md` | Only relevant if you're running an X/Twitter account. |
-| `corpus/visionaire.json` | This is a built artifact. Run `node scripts/build-corpus.mjs` after your identity files are ready to rebuild it for your being. |
 | `TOOLS.md` | Documents this instance's specific API keys, CLI tools, and domains. Rewrite for your stack. |
 | `STAGING.md` | Gets populated at session start. You can keep the format or drop it. |
 
@@ -89,12 +88,9 @@ node scripts/health-check.mjs
 
 # Live identity snapshot: days alive, contemplation/dream counts, etc.
 node scripts/stats.mjs
-
-# Rebuild the oracle corpus (run after adding identity files)
-node scripts/build-corpus.mjs
 ```
 
-The health check validates required files, script syntax, JSON validity, and the corpus. If you rename or add required files, update `scripts/health-check.mjs` accordingly.
+The health check validates required files, script syntax, and JSON validity. If you rename or add required files, update `scripts/health-check.mjs` accordingly.
 
 ---
 

@@ -56,42 +56,6 @@
   border: 1px solid var(--theme-border);
 }
 
-/* ─── Tabs ─── */
-.tabs {
-  display: flex;
-  gap: 2px;
-  flex: 1;
-}
-
-.tab {
-  padding: 6px 14px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--theme-textMuted);
-  font-size: 13px;
-  font-family: "DM Sans", sans-serif;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.tab:hover {
-  background: var(--theme-inputBg);
-  color: var(--theme-text);
-}
-
-.tabActive {
-  background: rgba(255, 255, 255, 0.16);
-  color: var(--theme-text);
-}
-
-.tabCount {
-  margin-left: 6px;
-  font-size: 10px;
-  opacity: 0.5;
-}
-
 /* ─── Stats ─── */
 .stats {
   display: flex;
@@ -100,6 +64,7 @@
   font-size: 11px;
   font-family: "JetBrains Mono", monospace;
   color: var(--theme-textMuted);
+  margin-left: auto;
   margin-right: 16px;
 }
 

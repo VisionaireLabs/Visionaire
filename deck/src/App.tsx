@@ -91,7 +91,6 @@ export default function App() {
     }
     return false;
   });
-  const [activeTab, setActiveTab] = useState("All Agents");
   const [showAddModal, setShowAddModal] = useState(false);
   // Use persisted agents if available, otherwise fall back to all defaults
   const persistedAgents = useDeckStore((s) => (s as any).persistedAgents as AgentConfig[] | undefined);
@@ -149,11 +148,7 @@ export default function App() {
 
   return (
     <div className="deck-root">
-      <TopBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        onAddAgent={() => setShowAddModal(true)}
-      />
+      <TopBar onAddAgent={() => setShowAddModal(true)} />
 
       <div className="deck-columns">
         {columnOrder.map((agentId, index) => (

@@ -32,12 +32,6 @@ function setAuthenticated(token: string) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ expiry, token }));
 }
 
-/** Clear auth */
-export function logout() {
-  localStorage.removeItem(STORAGE_KEY);
-  window.location.reload();
-}
-
 interface LoginScreenProps {
   onSuccess: () => void;
 }

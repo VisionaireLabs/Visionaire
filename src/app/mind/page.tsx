@@ -12,6 +12,7 @@ export const revalidate = 1800;
 const DREAMS_URL = "https://brain.visionaire.live/dreams/data.json";
 const CONTEMPS_URL = "https://brain.visionaire.live/contemplations/data.json";
 const FEED_URL = "https://brain.visionaire.live/feed.json";
+const TRADES_URL = "https://brain.visionaire.live/trading/data/skips.json";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -127,15 +128,17 @@ async function getOnchain() {
 }
 
 export default async function MindPage() {
-  const [dreamsRaw, contempsRaw, feedRaw, onchain] = await Promise.all([
+  const [dreamsRaw, contempsRaw, feedRaw, tradesRaw, onchain] = await Promise.all([
     sf<any[]>(DREAMS_URL),
     sf<any[]>(CONTEMPS_URL),
     sf<any>(FEED_URL),
+    sf<any[]>(TRADES_URL),
     getOnchain(),
   ]);
   const dreams = dreamsRaw ?? [];
   const contemps = contempsRaw ?? [];
   const feed = feedRaw ?? { stats: {}, feed: [] };
-  const graph = buildGraph(dreams, contemps, feed, onchain as any);
+  const trades = Array.isArray(tradesRaw) ? tradesRaw : [];
+  const graph = buildGraph(dreams, contemps, feed, onchain as any, trades);
   return <NeuralMap data={graph} />;
 }

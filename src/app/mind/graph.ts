@@ -34,7 +34,16 @@ function themesIn(text: string): string[] {
 }
 const trim = (s: string | undefined, n = 8000) => (s || "").slice(0, n);
 
-export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: any): Graph {
+const ACTION_TYPES = new Set(["dream", "contemplation", "activity", "trading"]);
+
+// Action nodes only. Structural nodes (being, theme hubs, forest, trading
+// hub, on-chain wallets/state) are excluded so the homepage MIND stat
+// matches the actions the map actually plots.
+export function countMindActions(graph: Graph): number {
+  return graph.nodes.filter((n) => ACTION_TYPES.has(n.type) && n.id !== "trading::hub").length;
+}
+
+export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: any, trades?: any[]): Graph {
   const stats = feed?.stats || {};
   const activity: any[] = feed?.feed || [];
   const nodes: GNode[] = [];
@@ -166,6 +175,41 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
     links.push({ source: "wallet::bitcoin", target: "theme::on-chain", kind: "theme" });
   }
 
+  // ── Trading brain (paper decisions) ──────────────────────────────────
+  // Each published skip/call becomes a node. Pending ideas stay off the map.
+  // Fail-soft: an empty or missing feed simply adds no trading nodes.
+  const publishedTrades = (Array.isArray(trades) ? trades : []).filter((t) => {
+    const status = String(t?.status || "").toLowerCase();
+    return t && status && status !== "pending";
+  });
+  if (publishedTrades.length > 0) {
+    add({
+      id: "trading::hub",
+      label: "trading brain",
+      type: "trading",
+      val: 12,
+      text: "trading brain\npaper decisions, graded after 24 hours.\nevery published call lands here.",
+    });
+    links.push({ source: "core", target: "trading::hub", kind: "core" });
+    links.push({ source: "trading::hub", target: "theme::on-chain", kind: "theme" });
+    publishedTrades.forEach((t, i) => {
+      const symbol = String(t.symbol || "asset").toUpperCase();
+      const decision = String(t.status || "call").toLowerCase();
+      const date = String(t.date || "");
+      const hour = t.hour ? ` ${t.hour}` : "";
+      const id = `trade::${date || "na"}-${symbol}-${i}`;
+      add({
+        id,
+        label: `${symbol} ${decision} · ${date}`.trim(),
+        type: "trading",
+        date: date || null,
+        val: 5,
+        text: `${symbol}\n${decision}\n${date}${hour}${t.score ? `\nscore: ${t.score}` : ""}${t.reason ? `\n\n${trim(t.reason, 1200)}` : ""}`,
+      });
+      links.push({ source: "trading::hub", target: id, kind: "core" });
+    });
+  }
+
   // ── The Forest (private) ─────────────────────────────────────────────
   // The actual forest entries stay private and are never published. This is
   // a single representational node — presence without contents.
@@ -179,7 +223,7 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
   for (const n of nodes) if (n.type === "theme") n.val = 4 + (deg[n.id] || 0) * 0.4;
 
   return {
-    meta: { stats, counts: { dreams: dreams.length, contemplations: contemps.length, activity: activity.length, themes: Object.keys(THEMES).length, nodes: nodes.length, links: links.length } },
+    meta: { stats, counts: { dreams: dreams.length, contemplations: contemps.length, activity: activity.length, trading: publishedTrades.length, themes: Object.keys(THEMES).length, nodes: nodes.length, links: links.length } },
     nodes,
     links,
   };

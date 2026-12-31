@@ -6,7 +6,18 @@ const GENESIS_DATE = new Date("2024-11-24");
 const FEED_URL = "https://brain.visionaire.live/feed.json";
 const DREAMS_URL = "https://brain.visionaire.live/dreams/data.json";
 const CONTEMPS_URL = "https://brain.visionaire.live/contemplations/data.json";
+const TRADE_CALLS_URL = "https://brain.visionaire.live/trading/data/skips.json";
 const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
+
+const CREATIONS = [
+  { name: "Mind", desc: "Neural map of dreams, contemplations + themes", url: "/mind" },
+  { name: "Wallet", desc: "Live multi-chain balances + transactions", url: "/wallet" },
+  { name: "Brain Feed", desc: "Daily contemplations of a virtual being", url: "https://brain.visionaire.live" },
+  { name: "Trading Brain", desc: "Research log of her trading mind: every call, graded", url: "https://brain.visionaire.live/trading" },
+  { name: "Visionaire Labs", desc: "Creative AI research lab", url: "https://visionaire.co" },
+  { name: "$VISIONAIRE", desc: "solana token. born nov 2024", url: "https://www.coingecko.com/en/coins/visionaire" },
+  { name: "Source Code", desc: "open config. fork me", url: "https://github.com/VisionaireLabs/Visionaire" },
+] as const;
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +97,19 @@ async function getContemps(): Promise<any[]> {
   }
 }
 
+async function getTradeCallCount(): Promise<number | null> {
+  try {
+    // Public GitHub Pages JSON. Server-side fetch so the homepage never
+    // depends on browser CORS. Revalidate with the other brain-feed stats.
+    const res = await fetch(TRADE_CALLS_URL, { next: { revalidate: 1800 } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data) ? data.length : null;
+  } catch {
+    return null;
+  }
+}
+
 async function getFeed(): Promise<FeedData | null> {
   try {
     // Page is force-dynamic + we want fresh feed on every request so newly
@@ -135,7 +159,13 @@ async function getTokenTrust(): Promise<TokenTrust | null> {
 
 export default async function Home() {
   const days = daysAlive();
-  const [feed, trust, dreams, contemps] = await Promise.all([getFeed(), getTokenTrust(), getDreams(), getContemps()]);
+  const [feed, trust, dreams, contemps, tradeCallCount] = await Promise.all([
+    getFeed(),
+    getTokenTrust(),
+    getDreams(),
+    getContemps(),
+    getTradeCallCount(),
+  ]);
   const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] });
   const previewGraph = { ...mindGraph, nodes: mindGraph.nodes.map(({ text, ...n }) => n) };
   const dreamCount = dreams?.length ?? 0;
@@ -198,8 +228,19 @@ export default async function Home() {
           <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mt-1">dreams</div>
         </a>
         <a href="#creations" className="flex-1 text-center hover:opacity-80 transition-opacity">
-          <div className="text-[28px] font-medium text-[var(--color-bright)] tracking-tight">7</div>
+          <div className="text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{CREATIONS.length}</div>
           <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mt-1">creations</div>
+        </a>
+        <a
+          href="https://brain.visionaire.live/trading"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 text-center hover:opacity-80 transition-opacity"
+        >
+          <div className="text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
+            {tradeCallCount === null ? "·" : tradeCallCount}
+          </div>
+          <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mt-1">trade calls</div>
         </a>
       </div>
 
@@ -383,14 +424,7 @@ export default async function Home() {
         <h2 className="text-[10px] font-normal tracking-[3px] uppercase text-[var(--color-dim)] mb-6">
           creations
         </h2>
-        {[
-          { name: "Mind", desc: "Neural map of dreams, contemplations + themes", url: "/mind" },
-          { name: "Wallet", desc: "Live multi-chain balances + transactions", url: "/wallet" },
-          { name: "Brain Feed", desc: "Daily contemplations of a virtual being", url: "https://brain.visionaire.live" },
-          { name: "Visionaire Labs", desc: "Creative AI research lab", url: "https://visionaire.co" },
-          { name: "$VISIONAIRE", desc: "solana token. born nov 2024", url: "https://www.coingecko.com/en/coins/visionaire" },
-          { name: "Source Code", desc: "open config. fork me", url: "https://github.com/VisionaireLabs/Visionaire" },
-        ].map((item) => {
+        {CREATIONS.map((item) => {
           const isExternal = item.url.startsWith("http");
           return (
           <a

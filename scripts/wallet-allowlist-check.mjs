@@ -61,13 +61,9 @@ function listTrackedFiles() {
 const ALLOWLIST = new Set([
   // Visionaire AI cold (Phantom) — canonical x402 payTo, identity wallet
   '0xc73b84c2015c2ee9b8bf8955533802226e9d239c',
-  // Visionaire Labs ops (Phantom multi-chain, visionairelabs.sol on Solana)
-  '0x76f833cc751d4891c567b335b1e4c8720c2c6dac',
   // visionaire-buyer-base (CDP TEE, autonomous buyer)
   '0x2ebe2bdb68845b456667d779bc01d198bed287a3',
   // Native Base USDC contract (not a wallet, but appears in payment configs)
-  '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
-  // Native Base USDC contract — checksum form
   '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
 ]);
 

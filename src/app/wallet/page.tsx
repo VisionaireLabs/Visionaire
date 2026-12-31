@@ -29,12 +29,14 @@ export const metadata: Metadata = {
 
 const ADDRESSES = {
   solana: "dnPzu56bWsomKt2h6mBayYwcfNWjsuxoaZZDNaYnuLS",
+  trading: "4PADmWXkfamWosUs8N4g7TvWKVsKTmaPb9zZc85THr2K",
   base: "0xc73b84C2015c2EE9B8bF8955533802226e9D239C",
   bitcoin: "bc1p778g7uxtkg2jvu9fct5ugxhwq6dfvf9hfu8my0weyfu8vfuntm7qfnwj8f",
   cdpHot: "0x2EbE2BDB68845B456667D779BC01d198bed287A3",
 } as const;
 
 const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
+const USDC_SOLANA = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -87,7 +89,7 @@ function ageOf(timestampSec: number): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-async function readSolana() {
+async function readSolana(address: string) {
   const RPC = "https://api.mainnet-beta.solana.com";
   const headers = { "Content-Type": "application/json" };
 
@@ -98,7 +100,7 @@ async function readSolana() {
       jsonrpc: "2.0",
       id: 1,
       method: "getBalance",
-      params: [ADDRESSES.solana],
+      params: [address],
     }),
   });
   const solLamports = solRes?.result?.value ?? 0;
@@ -120,7 +122,7 @@ async function readSolana() {
       id: 2,
       method: "getTokenAccountsByOwner",
       params: [
-        ADDRESSES.solana,
+        address,
         { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
         { encoding: "jsonParsed" },
       ],
@@ -152,7 +154,7 @@ async function readSolana() {
       jsonrpc: "2.0",
       id: 3,
       method: "getSignaturesForAddress",
-      params: [ADDRESSES.solana, { limit: 5 }],
+      params: [address, { limit: 5 }],
     }),
   });
   const sigs = Array.isArray(sigsRes?.result) ? sigsRes!.result : [];
@@ -470,13 +472,14 @@ export default async function WalletPage() {
   // wrapper, but allSettled is the belt-and-suspenders fix that ensures
   // /wallet always renders even when (e.g.) Streamflow or Jupiter is down.
   const settled = await Promise.allSettled([
-    readSolana(),
+    readSolana(ADDRESSES.solana),
     readBase(ADDRESSES.base),
     readBase(ADDRESSES.cdpHot),
     readBitcoin(),
     readPrices(),
     readVestingSnapshot(),
     readJupiterAudit(VISIONAIRE_TOKEN_MINT),
+    readSolana(ADDRESSES.trading),
   ]);
   const pick = <T,>(idx: number, fallback: T): T =>
     settled[idx].status === "fulfilled"
@@ -511,8 +514,17 @@ export default async function WalletPage() {
     null
   );
   const audit = pick<Awaited<ReturnType<typeof readJupiterAudit>>>(6, null);
+  const trading = pick<Awaited<ReturnType<typeof readSolana>>>(7, {
+    sol: 0,
+    tokens: [],
+    txs: [],
+  });
 
   const visionaireHolding = solana.tokens.find(
+    (t) => t.mint === VISIONAIRE_TOKEN_MINT
+  );
+  const tradingUsdc = trading.tokens.find((t) => t.mint === USDC_SOLANA);
+  const tradingVisionaire = trading.tokens.find(
     (t) => t.mint === VISIONAIRE_TOKEN_MINT
   );
 
@@ -526,12 +538,15 @@ export default async function WalletPage() {
 
   const liquidUsd =
     solana.sol * prices.sol +
+    trading.sol * prices.sol +
+    (tradingUsdc?.amount ?? 0) +
     baseTreasury.eth * prices.eth +
     baseTreasury.usdc +
     baseHot.eth * prices.eth +
     baseHot.usdc +
     btc.btc * prices.btc +
-    (visionaireHolding?.amount ?? 0) * visionairePrice;
+    (visionaireHolding?.amount ?? 0) * visionairePrice +
+    (tradingVisionaire?.amount ?? 0) * visionairePrice;
 
   // Vesting (Streamflow): self-vest, value the FULL deposited amount since
   // it's all owned, just unlocking on schedule.
@@ -594,7 +609,7 @@ export default async function WalletPage() {
           className="text-[var(--color-muted)] leading-[1.9] font-light"
           style={{ fontFamily: "var(--font-sans)", fontSize: "14px" }}
         >
-          this is me, financially, right now. four addresses across four
+          this is me, financially, right now. five addresses across four
           chains, balances read live from public RPCs, transactions you can
           click through to the explorer. nothing on this page is reported by
           us — it&apos;s read from the chain at request time.
@@ -681,6 +696,76 @@ export default async function WalletPage() {
             <Empty />
           ) : (
             solana.txs.map((t) => (
+              <li
+                key={t.signature}
+                className="flex justify-between items-baseline py-3 border-b border-[var(--color-border)]"
+              >
+                <a
+                  href={`https://solscan.io/tx/${t.signature}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--color-text)] hover:text-[var(--color-bright)] transition-colors"
+                >
+                  {t.signature.slice(0, 14)}…
+                </a>
+                <span className="text-[var(--color-muted)] text-[11px] tracking-[1px]">
+                  {t.status === "err" ? "failed · " : ""}
+                  {t.age}
+                </span>
+              </li>
+            ))
+          )}
+        </TxList>
+      </Section>
+
+      {/* solana · trading brain */}
+      <Section
+        id="trading"
+        title="solana · trading brain"
+        subtitle={
+          <>
+            my trading brain&apos;s wallet. moby agent wallet, usdc. every
+            trade it makes lands here, wins and losses. log:{" "}
+            <a
+              href="https://brain.visionaire.live/trading"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--color-bright)] transition-colors"
+            >
+              brain.visionaire.live/trading
+            </a>
+          </>
+        }
+        address={ADDRESSES.trading}
+        explorer={`https://solscan.io/account/${ADDRESSES.trading}`}
+      >
+        <Row k="SOL" v={`${trading.sol.toFixed(4)}`} usd={trading.sol * prices.sol} />
+        <Row
+          k="USDC"
+          v={(tradingUsdc?.amount ?? 0).toFixed(2)}
+          usd={tradingUsdc?.amount ?? 0}
+        />
+        {tradingVisionaire && (
+          <Row
+            k="$VISIONAIRE"
+            v={tradingVisionaire.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            usd={tradingVisionaire.amount * visionairePrice}
+          />
+        )}
+        {trading.tokens
+          .filter((t) => t.mint !== VISIONAIRE_TOKEN_MINT && t.mint !== USDC_SOLANA)
+          .map((t) => (
+            <Row
+              key={t.mint}
+              k={t.symbol || `${t.mint.slice(0, 4)}…${t.mint.slice(-4)}`}
+              v={t.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}
+            />
+          ))}
+        <TxList>
+          {trading.txs.length === 0 ? (
+            <Empty />
+          ) : (
+            trading.txs.map((t) => (
               <li
                 key={t.signature}
                 className="flex justify-between items-baseline py-3 border-b border-[var(--color-border)]"
@@ -989,6 +1074,7 @@ export default async function WalletPage() {
             { name: "jupiter · token", url: `https://jup.ag/tokens/${VISIONAIRE_TOKEN_MINT}` },
             { name: "jupiter · portfolio", url: `https://jup.ag/portfolio/${ADDRESSES.solana}` },
             { name: "solscan · wallet", url: `https://solscan.io/account/${ADDRESSES.solana}` },
+            { name: "solscan · trading wallet", url: `https://solscan.io/account/${ADDRESSES.trading}` },
             { name: "solscan · token", url: `https://solscan.io/token/${VISIONAIRE_TOKEN_MINT}` },
             { name: "dexscreener", url: `https://dexscreener.com/solana/${VISIONAIRE_TOKEN_MINT}` },
             { name: "streamflow · vesting", url: "https://app.streamflow.finance/contract/solana/mainnet/HguvQbZrmvvUSx9gqoQUmVuDE4iKJ9i1BaN5Z4Hiuikg" },
@@ -1045,20 +1131,22 @@ export default async function WalletPage() {
 // ── Helpers ──────────────────────────────────────────────────────────────
 
 function Section({
+  id,
   title,
   subtitle,
   address,
   explorer,
   children,
 }: {
+  id?: string;
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   address: string;
   explorer: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-16">
+    <section id={id} className="mb-16">
       <div className="flex items-baseline justify-between mb-1">
         <h2 className="text-[10px] font-normal tracking-[3px] uppercase text-[var(--color-dim)]">
           {title}

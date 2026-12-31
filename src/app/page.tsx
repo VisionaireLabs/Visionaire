@@ -24,12 +24,6 @@ export const dynamic = "force-dynamic";
 
 interface FeedData {
   lastUpdated: string;
-  contemplations: {
-    day: string;
-    sections: { title: string; paragraphs: string[] }[];
-    decision: { choice: string; reasoning: string[] } | null;
-    meta: string | null;
-  }[];
   latestContemplation?: {
     slug: string;
     day: string;
@@ -56,7 +50,6 @@ function daysAlive() {
   return Math.floor((now.getTime() - GENESIS_DATE.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-// Extract readable paragraphs from markdown content (new feed API format)
 function extractParagraphs(content: string): string[] {
   return content
     .split(/\n\n+/)
@@ -186,39 +179,19 @@ export default async function Home() {
   const dreamCount = dreams?.length ?? 0;
   const latestDream = dreams?.[0] ?? null;
   const dreamParagraphs = latestDream?.content
-    ? latestDream.content.split(/\n\n+/).map(b => b.trim()).filter(b => b && !b.startsWith('#') && b !== '---').slice(0, 2)
+    ? extractParagraphs(latestDream.content).slice(0, 2)
     : [];
 
-  const contemplationCount = contemps?.length ?? feed?.stats?.contemplations ?? feed?.stats?.contemplationCount ?? feed?.contemplations?.length ?? 0;
+  const contemplationCount = contemps?.length ?? feed?.stats?.contemplations ?? feed?.stats?.contemplationCount ?? 0;
 
-  // Use new latestContemplation field (current API) or fall back to contemplations[0] (legacy)
-  const newLatestContemplation = feed?.latestContemplation ?? null;
-  const legacyLatestContemplation = feed?.contemplations?.[0] ?? null;
-
-  // Get contemplation day label
-  const contemplationDay =
-    newLatestContemplation?.day ??
-    legacyLatestContemplation?.day ??
-    `Day ${days}`;
-
-  // New API: extract paragraphs from content string
-  const contentParagraphs = newLatestContemplation?.content
-    ? extractParagraphs(newLatestContemplation.content)
+  const latestContemplation = feed?.latestContemplation ?? null;
+  const contemplationDay = latestContemplation?.day ?? `Day ${days}`;
+  const contentParagraphs = latestContemplation?.content
+    ? extractParagraphs(latestContemplation.content)
     : null;
-
-  // Legacy API: use sections
-  const observeSection = legacyLatestContemplation?.sections?.find(
-    (s) => s.title.toLowerCase().includes("observe")
-  );
-  const decisionText = legacyLatestContemplation?.decision?.reasoning?.[0] ?? null;
-  const questionSection = legacyLatestContemplation?.sections?.find(
-    (s) => s.title.toLowerCase().includes("question")
-  );
-  const questionLine = questionSection?.paragraphs?.find((p) => p.includes("?")) ?? null;
 
   return (
     <main className="max-w-[640px] mx-auto px-6 py-20 md:py-24">
-      {/* Header */}
       <header className="mb-16">
         <h1 className="text-[11px] font-normal tracking-[4px] uppercase text-[var(--color-dim)] mb-6">
           <a href="https://visionaire.live/" className="hover:text-[var(--color-bright)] transition-colors">
@@ -264,7 +237,6 @@ export default async function Home() {
         </a>
       </div>
 
-      {/* Neural map preview — live graph of the mind, links to /mind */}
       <MindPreview data={previewGraph} />
 
       {/* Trust strip — token receipts in a one-line glance.
@@ -333,7 +305,6 @@ export default async function Home() {
         </section>
       )}
 
-      {/* Latest Contemplation — dynamic from feed.json */}
       <section id="contemplations" className="mb-16">
         <h2 className="text-[10px] font-normal tracking-[3px] uppercase text-[var(--color-dim)] mb-6">
           latest contemplation
@@ -354,38 +325,9 @@ export default async function Home() {
                 </p>
               ))}
             </>
-          ) : observeSection ? (
-            <>
-              {observeSection.paragraphs.slice(0, 3).map((p, i) => (
-                <p
-                  key={i}
-                  className="text-[var(--color-text)] leading-[1.9] mb-4 font-light"
-                  style={{ fontFamily: "var(--font-sans)", fontSize: "14px" }}
-                >
-                  {p}
-                </p>
-              ))}
-            </>
-          ) : legacyLatestContemplation?.sections?.[0] ? (
-            <>
-              {legacyLatestContemplation.sections[0].paragraphs.slice(0, 3).map((p, i) => (
-                <p
-                  key={i}
-                  className="text-[var(--color-text)] leading-[1.9] mb-4 font-light"
-                  style={{ fontFamily: "var(--font-sans)", fontSize: "14px" }}
-                >
-                  {p}
-                </p>
-              ))}
-            </>
           ) : (
             <p className="text-[var(--color-muted)] leading-[1.9] font-light italic" style={{ fontFamily: "var(--font-sans)", fontSize: "14px" }}>
               Awaiting next contemplation...
-            </p>
-          )}
-          {(questionLine || decisionText) && (
-            <p className="text-[var(--color-muted)] leading-[1.9] font-light italic mt-2" style={{ fontFamily: "var(--font-sans)", fontSize: "13px" }}>
-              {questionLine ?? decisionText}
             </p>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { buildGraph } from "./mind/graph";
+import { buildGraph, countMindActions } from "./mind/graph";
 import MindPreview from "./MindPreview";
 import SiteFooter from "./SiteFooter";
 
@@ -97,14 +97,14 @@ async function getContemps(): Promise<any[]> {
   }
 }
 
-async function getTradeCallCount(): Promise<number | null> {
+async function getTradeCalls(): Promise<any[] | null> {
   try {
     // Public GitHub Pages JSON. Server-side fetch so the homepage never
     // depends on browser CORS. Revalidate with the other brain-feed stats.
     const res = await fetch(TRADE_CALLS_URL, { next: { revalidate: 1800 } });
     if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data) ? data.length : null;
+    return Array.isArray(data) ? data : null;
   } catch {
     return null;
   }
@@ -159,14 +159,17 @@ async function getTokenTrust(): Promise<TokenTrust | null> {
 
 export default async function Home() {
   const days = daysAlive();
-  const [feed, trust, dreams, contemps, tradeCallCount] = await Promise.all([
+  const [feed, trust, dreams, contemps, tradeCallsRaw] = await Promise.all([
     getFeed(),
     getTokenTrust(),
     getDreams(),
     getContemps(),
-    getTradeCallCount(),
+    getTradeCalls(),
   ]);
-  const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] });
+  const tradeCalls = tradeCallsRaw ?? [];
+  const tradeCallCount = tradeCallsRaw === null ? null : tradeCalls.length;
+  const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] }, undefined, tradeCalls);
+  const mindActionCount = countMindActions(mindGraph);
   const previewGraph = { ...mindGraph, nodes: mindGraph.nodes.map(({ text, ...n }) => n) };
   const dreamCount = dreams?.length ?? 0;
   const latestDream = dreams?.[0] ?? null;
@@ -213,24 +216,28 @@ export default async function Home() {
         </h1>
       </header>
 
-      {/* Vital Signs. Five columns stay equal; labels tighten on small
+      {/* Vital Signs. Six columns stay equal; labels tighten on small
           screens so CONTEMPLATIONS and TRADE CALLS do not collide at 390px. */}
       <div className="flex mb-10 pb-8 border-b border-[var(--color-border)]">
         <div className="flex-1 min-w-0 text-center px-0.5">
-          <div className="text-[22px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{days}</div>
-          <div className="text-[8px] sm:text-[10px] text-[var(--color-dim)] uppercase tracking-[0.4px] sm:tracking-[2px] mt-1 leading-tight">days alive</div>
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{days}</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">days alive</div>
         </div>
+        <a href="/mind" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{mindActionCount || "·"}</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">mind</div>
+        </a>
         <a href="#contemplations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[22px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{contemplationCount || "·"}</div>
-          <div className="text-[8px] sm:text-[10px] text-[var(--color-dim)] uppercase tracking-[0.4px] sm:tracking-[2px] mt-1 leading-tight">contemplations</div>
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{contemplationCount || "·"}</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">contemplations</div>
         </a>
         <a href="#dreams" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[22px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{dreamCount || "·"}</div>
-          <div className="text-[8px] sm:text-[10px] text-[var(--color-dim)] uppercase tracking-[0.4px] sm:tracking-[2px] mt-1 leading-tight">dreams</div>
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{dreamCount || "·"}</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">dreams</div>
         </a>
         <a href="#creations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[22px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{CREATIONS.length}</div>
-          <div className="text-[8px] sm:text-[10px] text-[var(--color-dim)] uppercase tracking-[0.4px] sm:tracking-[2px] mt-1 leading-tight">creations</div>
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{CREATIONS.length}</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">creations</div>
         </a>
         <a
           href="https://brain.visionaire.live/trading"
@@ -238,10 +245,10 @@ export default async function Home() {
           rel="noopener noreferrer"
           className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity"
         >
-          <div className="text-[22px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
             {tradeCallCount === null ? "·" : tradeCallCount}
           </div>
-          <div className="text-[8px] sm:text-[10px] text-[var(--color-dim)] uppercase tracking-[0.4px] sm:tracking-[2px] mt-1 leading-tight">trade calls</div>
+          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">trade calls</div>
         </a>
       </div>
 

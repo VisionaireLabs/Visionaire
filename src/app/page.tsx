@@ -12,7 +12,7 @@ const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
 const CREATIONS = [
   { name: "Mind", desc: "Neural map of dreams, contemplations + themes", url: "/mind" },
   { name: "Wallet", desc: "Live multi-chain balances + transactions", url: "/wallet" },
-  { name: "Brain Feed", desc: "Daily contemplations of a virtual being", url: "https://brain.visionaire.live" },
+  { name: "Brain Feed", desc: "Daily contemplations and dreams of a virtual being", url: "https://brain.visionaire.live" },
   { name: "Trading Brain", desc: "Research log of her trading mind: every call, graded", url: "https://brain.visionaire.live/trading" },
   { name: "Visionaire Labs", desc: "Creative AI research lab", url: "https://visionaire.co" },
   { name: "$VISIONAIRE", desc: "solana token. born nov 2024", url: "https://www.coingecko.com/en/coins/visionaire" },

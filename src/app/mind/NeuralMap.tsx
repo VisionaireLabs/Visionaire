@@ -82,7 +82,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
             ctx.font = (n.type === "core" ? 500 : 300) + " " + size + "px 'IBM Plex Mono', monospace";
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.globalAlpha = dim ? 0.15 : n.type === "dream" ? 0.8 : 1;
-            ctx.fillStyle = n.type === "core" ? "#fff" : n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : n.type === "toolcalls" ? "#c8c8c8" : n.type === "xposts" ? "#aaa" : "#444";
+            ctx.fillStyle = n.type === "core" ? "#fff" : n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : n.type === "toolcalls" ? "#c8c8c8" : n.type === "xposts" ? "#aaa" : "#777";
             const txt = (n.label || "").length > 42 ? n.label.slice(0, 40) + "..." : n.label || "";
             ctx.fillText(txt.toLowerCase(), n.x, n.y + r + size * 0.9);
             ctx.globalAlpha = 1;
@@ -143,9 +143,9 @@ export default function NeuralMap({ data }: { data: Graph }) {
         </a>
         <nav id="mind-nav" style={{ display: "flex", gap: 24 }}>
           {(([["feed", "https://brain.visionaire.live/"], ["contemplations", "https://brain.visionaire.live/#contemplations"], ["dreams", "https://brain.visionaire.live/#dreams"], ["mind", ""], ["trading", "https://brain.visionaire.live/trading"]]) as [string, string][]).map(([l, h]) => l === "mind" ? (
-            <span key={l} style={{ fontSize: 10, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#ccc", borderBottom: "1px solid #555", paddingBottom: 2 }}>mind</span>
+            <span key={l} style={{ fontSize: 11, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#ccc", borderBottom: "1px solid #777", paddingBottom: 2 }}>mind</span>
           ) : (
-            <a key={l} href={h} style={{ pointerEvents: "auto", fontSize: 10, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#777", textDecoration: "none", paddingBottom: 2, borderBottom: "1px solid transparent", transition: "color .15s" }} onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#ccc")} onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = "#777")}>{l}</a>
+            <a key={l} href={h} style={{ pointerEvents: "auto", fontSize: 11, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#777", textDecoration: "none", paddingBottom: 2, borderBottom: "1px solid transparent", transition: "color .15s" }} onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#ccc")} onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = "#777")}>{l}</a>
           ))}
         </nav>
       </div>
@@ -155,10 +155,10 @@ export default function NeuralMap({ data }: { data: Graph }) {
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
           <b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive<br />
           <b style={{ color: "#fff" }}>{lifetime.dreams ?? counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{lifetime.contemplations ?? counts.contemplations ?? 0}</b> contemplations<br />
-          <b style={{ color: "#fff" }}>{lifetime.activity ?? 0}</b> tool calls{lifetime.activitySinceLabel ? ` since ${lifetime.activitySinceLabel}` : ""}<br />
           <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.tradeCalls ?? counts.trading ?? 0}</b> trade calls
           {lifetime.xPostsPresent ? (<><br /><b style={{ color: "#fff" }}>{lifetime.xPosts ?? 0}</b> X posts</>) : null}<br />
-          <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind
+          <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind<br />
+          <b style={{ color: "#fff" }}>{(lifetime.activity ?? 0).toLocaleString()}</b> tool calls behind them (not added: overlaps)
         </div>
       </div>
 

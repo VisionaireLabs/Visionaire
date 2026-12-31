@@ -209,12 +209,10 @@ export function mindLifetimeTitle(m: Omit<MindLifetime, "title" | "total">): str
     `${m.onchain} onchain tx`,
     `${m.tradeCalls} trade calls`,
   ];
-  if (m.activity > 0) {
-    const since = m.activitySinceLabel ? ` since ${m.activitySinceLabel}` : "";
-    parts.push(`${m.activity} tool calls${since}`);
-  }
   if (m.xPostsPresent) parts.push(`${m.xPosts} X posts`);
-  return parts.join(" · ");
+  const counted = parts.join(" · ");
+  if (m.activity > 0) return `${counted} · + ${m.activity} tool calls (not counted, overlap)`;
+  return counted;
 }
 
 export async function loadMindLifetime(input: {
@@ -248,7 +246,9 @@ export async function loadMindLifetime(input: {
   };
   return {
     ...base,
-    total: base.dreams + base.contemplations + base.tradeCalls + base.activity + base.xPosts + base.onchain,
+    // Tool calls overlap X posts and onchain txs, so they stay visible but
+    // are not added to the public MIND total.
+    total: base.dreams + base.contemplations + base.tradeCalls + base.xPosts + base.onchain,
     title: mindLifetimeTitle(base),
   };
 }

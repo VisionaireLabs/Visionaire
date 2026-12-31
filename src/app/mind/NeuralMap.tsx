@@ -140,10 +140,11 @@ export default function NeuralMap({ data }: { data: Graph }) {
           visionaire
         </a>
         <nav id="mind-nav" style={{ display: "flex", gap: 24 }}>
-          {(([["feed", "https://brain.visionaire.live/"], ["contemplations", "https://brain.visionaire.live/#contemplations"], ["dreams", "https://brain.visionaire.live/#dreams"], ["trading", "https://brain.visionaire.live/trading"]]) as [string, string][]).map(([l, h]) => (
+          {(([["feed", "https://brain.visionaire.live/"], ["contemplations", "https://brain.visionaire.live/#contemplations"], ["dreams", "https://brain.visionaire.live/#dreams"], ["mind", ""], ["trading", "https://brain.visionaire.live/trading"]]) as [string, string][]).map(([l, h]) => l === "mind" ? (
+            <span key={l} style={{ fontSize: 10, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#ccc", borderBottom: "1px solid #555", paddingBottom: 2 }}>mind</span>
+          ) : (
             <a key={l} href={h} style={{ pointerEvents: "auto", fontSize: 10, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#777", textDecoration: "none", paddingBottom: 2, borderBottom: "1px solid transparent", transition: "color .15s" }} onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = "#ccc")} onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = "#777")}>{l}</a>
           ))}
-          <span style={{ fontSize: 10, fontWeight: 400, letterSpacing: "2px", textTransform: "uppercase", color: "#ccc", borderBottom: "1px solid #555", paddingBottom: 2 }}>mind</span>
         </nav>
       </div>
 

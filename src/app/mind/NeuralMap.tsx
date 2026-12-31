@@ -2,6 +2,128 @@
 import { useEffect, useRef, useState } from "react";
 import type { Graph, GNode } from "./graph";
 
+function isChainId(id: string) {
+  return id === "onchain::networth" || id === "hub::onchain" || id === "trading::hub"
+    || id.startsWith("wallet::") || id.startsWith("token::") || id.startsWith("vis::")
+    || id.startsWith("sol-tx::") || id.startsWith("base-tx::") || id.startsWith("trade::");
+}
+
+function linkEnds(l: any): [string, string] {
+  const s = typeof l.source === "object" ? l.source.id : l.source;
+  const t = typeof l.target === "object" ? l.target.id : l.target;
+  return [String(s), String(t)];
+}
+
+function median(values: number[]) {
+  if (!values.length) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+function percentile(values: number[], p: number) {
+  if (!values.length) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const i = Math.min(s.length - 1, Math.max(0, Math.floor((s.length - 1) * p)));
+  return s[i];
+}
+
+function pullToRadius(n: any, core: any, maxR: number) {
+  const dx = n.x - core.x, dy = n.y - core.y;
+  const d = Math.hypot(dx, dy);
+  if (!(d > maxR) || !(d > 0)) return;
+  const k = maxR / d;
+  n.x = core.x + dx * k;
+  n.y = core.y + dy * k;
+  n.vx = 0;
+  n.vy = 0;
+}
+
+function clampTail(nodes: any[]) {
+  const core = nodes.find((n) => n.id === "core");
+  if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
+  const placed = nodes.filter((n) => n.id !== "core" && Number.isFinite(n.x) && Number.isFinite(n.y));
+  const cluster = placed.filter((n) => !isChainId(String(n.id)));
+  const clusterDists = cluster.map((n) => Math.hypot(n.x - core.x, n.y - core.y));
+  const clusterR = median(clusterDists) * 1.35;
+  const bodyR = percentile(clusterDists, 0.86) * 1.08;
+  const outerR = median(placed.map((n) => Math.hypot(n.x - core.x, n.y - core.y))) * 3;
+  if (!(clusterR > 0)) return;
+  for (const n of placed) {
+    // Wallet and trade leaves sit far outside the mind cluster and dominate zoomToFit.
+    // Pull that chain in beside the cluster, then apply the 3x median safety clamp.
+    if (isChainId(String(n.id))) pullToRadius(n, core, Math.min(clusterR, bodyR || clusterR));
+    if (bodyR > 0) pullToRadius(n, core, bodyR);
+    if (outerR > 0) pullToRadius(n, core, outerR);
+  }
+}
+
+function separateHubs(nodes: any[]) {
+  const core = nodes.find((n) => n.id === "core");
+  const a = nodes.find((n) => n.id === "hub::xposts");
+  const b = nodes.find((n) => n.id === "hub::toolcalls");
+  if (!core || !a || !b || !Number.isFinite(a.x) || !Number.isFinite(b.x)) return;
+  const cluster = nodes.filter((n) => n.id !== "core" && !isChainId(String(n.id)) && Number.isFinite(n.x));
+  const clusterR = percentile(cluster.map((n) => Math.hypot(n.x - core.x, n.y - core.y)), 0.86) || 200;
+  const place = (n: any, ang: number, rad: number) => {
+    n.x = core.x + Math.cos(ang) * rad;
+    n.y = core.y + Math.sin(ang) * rad;
+    n.vx = 0;
+    n.vy = 0;
+  };
+  // Park the two long hub labels on opposite sides of the upper cluster so they
+  // stay clear of each other after the fit. Rotation preserves that spacing.
+  place(a, -Math.PI * 0.72, clusterR * 1.02);
+  place(b, -Math.PI * 0.28, clusterR * 1.02);
+}
+
+function safeInsets(width: number, height: number) {
+  const stats = document.getElementById("mind-stats")?.getBoundingClientRect();
+  const topbar = document.getElementById("mind-topbar")?.getBoundingClientRect();
+  const mobile = width < 680;
+  if (mobile) {
+    return {
+      left: 18,
+      top: Math.ceil((stats?.bottom ?? 280) + 16),
+      right: 18,
+      bottom: 250,
+    };
+  }
+  return {
+    left: 148,
+    top: Math.ceil((topbar?.bottom ?? 64) + 12),
+    right: 28,
+    bottom: 64,
+  };
+}
+
+function fitGraph(G: any) {
+  const nodes = G.graphData().nodes as any[];
+  const core = nodes.find((n) => n.id === "core") || nodes[0];
+  if (!core || !Number.isFinite(core.x)) return;
+  let maxR = 48;
+  for (const n of nodes) {
+    if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+    const r = Math.sqrt(n.val || 3) * 2 + 16;
+    maxR = Math.max(maxR, Math.hypot(n.x - core.x, n.y - core.y) + r);
+  }
+  maxR *= 1.03;
+  const W = G.width() || window.innerWidth;
+  const H = G.height() || window.innerHeight;
+  const inset = safeInsets(W, H);
+  const safeW = Math.max(80, W - inset.left - inset.right);
+  const safeH = Math.max(80, H - inset.top - inset.bottom);
+  const scale = Math.min(safeW, safeH) / (maxR * 2);
+  const safeCx = inset.left + safeW / 2;
+  const safeCy = inset.top + safeH / 2;
+  G.zoom(scale, 0);
+  G.centerAt(
+    core.x - (safeCx - W / 2) / scale,
+    core.y - (safeCy - H / 2) / scale,
+    0,
+  );
+}
+
 export default function NeuralMap({ data }: { data: Graph }) {
   const elRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<any>(null);
@@ -17,6 +139,65 @@ export default function NeuralMap({ data }: { data: Graph }) {
   useEffect(() => {
     let G: any;
     let disposed = false;
+    let framed = false;
+    let dragging = false;
+    let hovering = false;
+    let panning = false;
+    let pointerDown = false;
+    let awaitingResnapshot = false;
+    let rotElapsed = 0;
+    let lastFrame = 0;
+    let bases = new Map<string, { dx: number; dy: number }>();
+    let origin = { x: 0, y: 0 };
+    const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const snapshot = () => {
+      if (!G) return;
+      const ns = G.graphData().nodes as any[];
+      const core = ns.find((n) => n.id === "core") || ns[0];
+      if (!core) return;
+      origin = { x: core.x, y: core.y };
+      bases = new Map(ns.filter((n) => Number.isFinite(n.x) && Number.isFinite(n.y)).map((n) => [n.id, { dx: n.x - core.x, dy: n.y - core.y }]));
+      rotElapsed = 0;
+      lastFrame = Date.now();
+    };
+
+    const applyRotation = () => {
+      if (!framed || reducedMotion || !G) return;
+      const now = Date.now();
+      const dt = lastFrame ? now - lastFrame : 0;
+      lastFrame = now;
+      if (dragging || hovering || panning || awaitingResnapshot) return;
+      rotElapsed += dt;
+      const ang = rotElapsed * 0.00008;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const breath = 1 + 0.02 * Math.sin(rotElapsed * 0.0005);
+      const ns = G.graphData().nodes as any[];
+      for (const n of ns) {
+        if (n.__dragged) continue;
+        const b = bases.get(n.id);
+        if (!b) continue;
+        n.x = origin.x + (b.dx * ca - b.dy * sa) * breath;
+        n.y = origin.y + (b.dx * sa + b.dy * ca) * breath;
+      }
+    };
+
+    const frame = () => {
+      if (framed || disposed || !G) return;
+      const ns = G.graphData().nodes as any[];
+      clampTail(ns);
+      separateHubs(ns);
+      if (elRef.current) {
+        G.width(elRef.current.clientWidth);
+        G.height(elRef.current.clientHeight);
+      }
+      fitGraph(G);
+      snapshot();
+      framed = true;
+      G.d3AlphaMin(0);
+      setReady(true);
+    };
+
     (async () => {
       const ForceGraph = ((await import("force-graph")).default) as any;
       if (disposed || !elRef.current) return;
@@ -30,9 +211,6 @@ export default function NeuralMap({ data }: { data: Graph }) {
         adj.get(s)?.add(t); adj.get(t)?.add(s);
       });
 
-      let settled = false, lastInteract = 0;
-      const t0 = Date.now();
-
       G = ForceGraph()(elRef.current)
         .graphData(JSON.parse(JSON.stringify(data)))
         .backgroundColor("rgba(0,0,0,0)")
@@ -40,6 +218,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
         .nodeVal((n: any) => n.val || 3)
         .cooldownTicks(300)
         .cooldownTime(8000)
+        .autoPauseRedraw(false)
         .enableNodeDrag(true)
         .linkColor((l: any) => {
           const base = linkAlpha[l.kind] ?? 0.08;
@@ -76,9 +255,17 @@ export default function NeuralMap({ data }: { data: Graph }) {
           } else { ctx.fillStyle = col; ctx.fill(); }
           ctx.shadowBlur = 0; ctx.globalAlpha = 1;
           const isHub = String(n.id || "").startsWith("hub::") || n.id === "trading::hub" || n.id === "onchain::networth";
-          const showLabel = n.type === "core" || n.type === "theme" || n.type === "forest" || isHub || n.id === h || n.id === selRef.current || (scale > 3 && n.type === "contemplation") || scale > 6;
+          const mobile = (elRef.current?.clientWidth || window.innerWidth) < 680;
+          const zoomedOut = scale < 0.9;
+          const showLabel = n.id === h || n.id === selRef.current || n.type === "core" || n.type === "forest"
+            || (isHub && !(mobile && scale < 0.55))
+            || (n.type === "theme" && !mobile && !zoomedOut)
+            || (scale > 3 && n.type === "contemplation")
+            || scale > 6;
           if (showLabel) {
-            const size = Math.min(Math.max(n.type === "core" ? 13 : n.type === "theme" ? 9 : 7.5, 10), 22) / scale;
+            const base = n.type === "core" ? 13 : n.type === "theme" ? 9 : 7.5;
+            const floor = (!mobile && scale >= 1.1) ? 10 : Math.min(base, 8);
+            const size = Math.min(Math.max(base, floor), 22) / scale;
             ctx.font = (n.type === "core" ? 500 : 300) + " " + size + "px 'IBM Plex Mono', monospace";
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.globalAlpha = dim ? 0.15 : n.type === "dream" ? 0.8 : 1;
@@ -88,36 +275,88 @@ export default function NeuralMap({ data }: { data: Graph }) {
             ctx.globalAlpha = 1;
           }
         })
-        .onNodeHover((n: any) => { hoverRef.current = n ? n.id : null; if (elRef.current) elRef.current.style.cursor = n ? "pointer" : "default"; })
-        .onNodeClick((n: any) => { selRef.current = n.id; setSel(n); G.centerAt(n.x, n.y, 600); G.zoom(Math.max(G.zoom(), 4), 600); lastInteract = Date.now(); })
-        .onBackgroundClick(() => { selRef.current = null; setSel(null); });
+        .onNodeHover((n: any) => {
+          hoverRef.current = n ? n.id : null;
+          hovering = !!n;
+          if (elRef.current) elRef.current.style.cursor = n ? "pointer" : "default";
+        })
+        .onNodeClick((n: any) => { selRef.current = n.id; setSel(n); G.centerAt(n.x, n.y, 600); G.zoom(Math.max(G.zoom(), 4), 600); })
+        .onBackgroundClick(() => { selRef.current = null; setSel(null); })
+        .onNodeDrag(() => { dragging = true; awaitingResnapshot = true; })
+        .onNodeDragEnd(() => { dragging = false; awaitingResnapshot = true; })
+        .onRenderFramePre(() => { applyRotation(); });
 
       G.d3Force("charge").strength(-90);
-      G.d3Force("link").distance((l: any) => (l.kind === "theme" ? 40 : l.kind === "time" ? 14 : 30)).strength(0.25);
+      G.d3Force("link")
+        .distance((l: any) => {
+          const [s, t] = linkEnds(l);
+          if (isChainId(s) || isChainId(t)) return 16;
+          return l.kind === "theme" ? 40 : l.kind === "time" ? 14 : 30;
+        })
+        .strength((l: any) => {
+          const [s, t] = linkEnds(l);
+          if (isChainId(s) || isChainId(t)) return 0.85;
+          return 0.25;
+        });
 
-      const ro = new ResizeObserver(() => { if (elRef.current) { G.width(elRef.current.clientWidth); G.height(elRef.current.clientHeight); } });
+      if (elRef.current) {
+        G.width(elRef.current.clientWidth);
+        G.height(elRef.current.clientHeight);
+      }
+
+      const ro = new ResizeObserver(() => {
+        if (!elRef.current || !G) return;
+        G.width(elRef.current.clientWidth);
+        G.height(elRef.current.clientHeight);
+        if (framed) fitGraph(G);
+      });
       ro.observe(elRef.current);
 
-      const markInteract = () => { lastInteract = Date.now(); };
-      elRef.current.addEventListener("wheel", markInteract, { passive: true });
-      elRef.current.addEventListener("pointerdown", markInteract, { passive: true });
+      const onPointerDown = () => { pointerDown = true; };
+      const onPointerMove = () => { if (pointerDown && !dragging) panning = true; };
+      const onPointerUp = () => { pointerDown = false; panning = false; };
+      elRef.current.addEventListener("pointerdown", onPointerDown, { passive: true });
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerup", onPointerUp, { passive: true });
 
-      // ---- living brain: parametric (always renders, never flies off) ----
-      setTimeout(() => G.zoomToFit(700, 90), 400);
-      setTimeout(() => {
-        const ns = G.graphData().nodes as any[];
-        G.zoomToFit(800, 90);
-        settled = true; setReady(true);
-      }, 1800);
-
-      G.onEngineTick(() => {
-        if (!settled) return;
+      G.onEngineStop(() => {
+        if (disposed) return;
+        if (!framed) frame();
+        else if (awaitingResnapshot && !dragging) {
+          clampTail(G.graphData().nodes as any[]);
+          snapshot();
+          awaitingResnapshot = false;
+        }
       });
+
+      // Layout is usable well before the 8s cooldown. Stop the engine so the
+      // clamp and fit are not undone by later ticks, then start rotation.
+      const settle = window.setTimeout(() => {
+        if (disposed || framed || !G) return;
+        // Stop the initial layout without leaving alphaMin high, or later drags
+        // cannot reheat the simulation and clusters stop following the pointer.
+        G.d3AlphaMin(1);
+      }, 2200);
+      const fallback = window.setTimeout(() => frame(), 8600);
 
       graphRef.current = G;
       (G as any).__ro = ro;
+      (G as any).__cleanup = () => {
+        window.clearTimeout(settle);
+        window.clearTimeout(fallback);
+        elRef.current?.removeEventListener("pointerdown", onPointerDown);
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+      };
     })();
-    return () => { disposed = true; try { graphRef.current?.__ro?.disconnect(); graphRef.current?._destructor?.(); } catch {} };
+    return () => {
+      disposed = true;
+      try {
+        graphRef.current?.__cleanup?.();
+        graphRef.current?.__ro?.disconnect();
+        graphRef.current?._destructor?.();
+      } catch {}
+    };
   }, [data]);
 
   const mdLight = (s: string) =>

@@ -23,6 +23,11 @@ export type MindLifetime = {
   contemplations: number;
   tradeCalls: number;
   activity: number;
+  activitySince: string;
+  activitySinceLabel: string;
+  activityMethod: string;
+  xPosts: number;
+  xPostsPresent: boolean;
   onchain: number;
   wallets: WalletTxCounts;
   total: number;
@@ -36,17 +41,25 @@ const HOUR = 3600;
 const lastGood: Partial<Record<keyof WalletTxCounts, number>> = {};
 
 async function fetchJson<T>(url: string, opts?: RequestInit): Promise<T | null> {
-  try {
-    const r = await fetch(url, {
-      next: { revalidate: HOUR },
-      signal: AbortSignal.timeout(12000),
-      ...opts,
-    });
-    if (!r.ok) return null;
-    return (await r.json()) as T;
-  } catch {
-    return null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await fetch(url, {
+        next: { revalidate: HOUR },
+        signal: AbortSignal.timeout(12000),
+        ...opts,
+      });
+      if (r.status === 429 && attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+        continue;
+      }
+      if (!r.ok) return null;
+      return (await r.json()) as T;
+    } catch {
+      if (attempt === 3) return null;
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    }
   }
+  return null;
 }
 
 function remember(key: keyof WalletTxCounts, value: number | null): number | null {
@@ -167,9 +180,26 @@ function publishedTradeCalls(trades: unknown): number {
   }).length;
 }
 
-function lifetimeActivity(feed: { stats?: { lifetimeActions?: unknown } } | null): number {
-  const n = feed?.stats?.lifetimeActions;
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : 0;
+type FeedStats = {
+  lifetimeActions?: unknown;
+  lifetimeActionsSince?: unknown;
+  lifetimeActionsMethod?: unknown;
+  xPostsSinceBirth?: unknown;
+};
+
+function finiteCount(n: unknown): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function lifetimeActivity(feed: { stats?: FeedStats } | null): number {
+  return finiteCount(feed?.stats?.lifetimeActions) ?? 0;
+}
+
+export function formatSinceLabel(iso: unknown): string {
+  if (typeof iso !== "string" || !/^\d{4}-\d{2}/.test(iso)) return "";
+  const d = new Date(iso.slice(0, 10) + "T00:00:00Z");
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export function mindLifetimeTitle(m: Omit<MindLifetime, "title" | "total">): string {
@@ -179,7 +209,11 @@ export function mindLifetimeTitle(m: Omit<MindLifetime, "title" | "total">): str
     `${m.onchain} onchain tx`,
     `${m.tradeCalls} trade calls`,
   ];
-  if (m.activity > 0) parts.push(`${m.activity} activity`);
+  if (m.activity > 0) {
+    const since = m.activitySinceLabel ? ` since ${m.activitySinceLabel}` : "";
+    parts.push(`${m.activity} tool calls${since}`);
+  }
+  if (m.xPostsPresent) parts.push(`${m.xPosts} X posts`);
   return parts.join(" · ");
 }
 
@@ -187,22 +221,34 @@ export async function loadMindLifetime(input: {
   dreams: unknown[];
   contemplations: unknown[];
   trades: unknown;
-  feed: { stats?: { lifetimeActions?: unknown } } | null;
+  feed: { stats?: FeedStats } | null;
   wallets?: WalletTxCounts;
 }): Promise<MindLifetime> {
   const wallets = input.wallets ?? (await loadWalletTxCounts());
   const onchain = Object.values(wallets).reduce<number>((sum, n) => sum + (n ?? 0), 0);
+  const xPostsRaw = finiteCount(input.feed?.stats?.xPostsSinceBirth);
+  const activitySince = typeof input.feed?.stats?.lifetimeActionsSince === "string"
+    ? input.feed.stats.lifetimeActionsSince
+    : "";
+  const activityMethod = typeof input.feed?.stats?.lifetimeActionsMethod === "string"
+    ? input.feed.stats.lifetimeActionsMethod
+    : "";
   const base = {
     dreams: input.dreams.length,
     contemplations: input.contemplations.length,
     tradeCalls: publishedTradeCalls(input.trades),
     activity: lifetimeActivity(input.feed),
+    activitySince,
+    activitySinceLabel: formatSinceLabel(activitySince),
+    activityMethod,
+    xPosts: xPostsRaw ?? 0,
+    xPostsPresent: xPostsRaw !== null,
     onchain,
     wallets,
   };
   return {
     ...base,
-    total: base.dreams + base.contemplations + base.tradeCalls + base.activity + base.onchain,
+    total: base.dreams + base.contemplations + base.tradeCalls + base.activity + base.xPosts + base.onchain,
     title: mindLifetimeTitle(base),
   };
 }

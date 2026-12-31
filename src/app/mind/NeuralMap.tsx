@@ -20,7 +20,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
     (async () => {
       const ForceGraph = ((await import("force-graph")).default) as any;
       if (disposed || !elRef.current) return;
-      const C: Record<string, string> = { core: "#ffffff", theme: "#d8d8d8", contemplation: "#b0b0b0", dream: "#888888", activity: "#666666", onchain: "#444444", forest: "#7e9c84", trading: "#9a9a9a" };
+      const C: Record<string, string> = { core: "#ffffff", theme: "#d8d8d8", contemplation: "#b0b0b0", dream: "#888888", activity: "#666666", onchain: "#444444", forest: "#7e9c84", trading: "#9a9a9a", toolcalls: "#c8c8c8", xposts: "#aaaaaa" };
       const linkAlpha: Record<string, number> = { core: 0.16, theme: 0.1, time: 0.06, sameday: 0.13 };
       const adj = new Map<string, Set<string>>();
       data.nodes.forEach((n) => adj.set(n.id, new Set()));
@@ -75,13 +75,14 @@ export default function NeuralMap({ data }: { data: Graph }) {
             ctx.fillStyle = col; ctx.globalAlpha = (dim ? 0.12 : 1) * 0.25; ctx.fill();
           } else { ctx.fillStyle = col; ctx.fill(); }
           ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-          const showLabel = n.type === "core" || n.type === "theme" || n.type === "forest" || n.id === h || n.id === selRef.current || (scale > 3 && n.type === "contemplation") || scale > 6;
+          const isHub = String(n.id || "").startsWith("hub::") || n.id === "trading::hub" || n.id === "onchain::networth";
+          const showLabel = n.type === "core" || n.type === "theme" || n.type === "forest" || isHub || n.id === h || n.id === selRef.current || (scale > 3 && n.type === "contemplation") || scale > 6;
           if (showLabel) {
             const size = Math.min(Math.max(n.type === "core" ? 13 : n.type === "theme" ? 9 : 7.5, 10), 22) / scale;
             ctx.font = (n.type === "core" ? 500 : 300) + " " + size + "px 'IBM Plex Mono', monospace";
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.globalAlpha = dim ? 0.15 : n.type === "dream" ? 0.8 : 1;
-            ctx.fillStyle = n.type === "core" ? "#fff" : n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : "#444";
+            ctx.fillStyle = n.type === "core" ? "#fff" : n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : n.type === "toolcalls" ? "#c8c8c8" : n.type === "xposts" ? "#aaa" : "#444";
             const txt = (n.label || "").length > 42 ? n.label.slice(0, 40) + "..." : n.label || "";
             ctx.fillText(txt.toLowerCase(), n.x, n.y + r + size * 0.9);
             ctx.globalAlpha = 1;
@@ -153,9 +154,11 @@ export default function NeuralMap({ data }: { data: Graph }) {
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".18em" }}>neural map</div>
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
           <b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive<br />
-          <b style={{ color: "#fff" }}>{counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{counts.contemplations ?? 0}</b> contemplations<br />
-          <b style={{ color: "#fff" }}>{counts.activity ?? 0}</b> signals · <b style={{ color: "#fff" }}>{counts.trading ?? 0}</b> trading · <b style={{ color: "#fff" }}>{counts.themes ?? 0}</b> themes<br />
-          <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind
+          <b style={{ color: "#fff" }}>{lifetime.dreams ?? counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{lifetime.contemplations ?? counts.contemplations ?? 0}</b> contemplations<br />
+          <b style={{ color: "#fff" }}>{lifetime.activity ?? 0}</b> tool calls{lifetime.activitySinceLabel ? ` since ${lifetime.activitySinceLabel}` : ""}<br />
+          <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.tradeCalls ?? counts.trading ?? 0}</b> trade calls
+          {lifetime.xPostsPresent ? (<><br /><b style={{ color: "#fff" }}>{lifetime.xPosts ?? 0}</b> X posts</>) : null}<br />
+          <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind
         </div>
       </div>
 
@@ -165,7 +168,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
       </div>
 
       <div style={{ position: "fixed", bottom: 0, left: 0, padding: "22px 26px", fontSize: 10, color: dim, letterSpacing: ".1em", zIndex: 5, pointerEvents: "none" }}>
-        {[["#fff", "being"], ["#d8d8d8", "theme"], ["#b0b0b0", "contemplation"], ["#888", "dream"], ["#7e9c84", "forest"], ["#666", "activity"], ["#9a9a9a", "trading"], ["#444", "onchain"]].map(([c, l]) => (
+        {[["#fff", "being"], ["#d8d8d8", "theme"], ["#b0b0b0", "contemplation"], ["#888", "dream"], ["#7e9c84", "forest"], ["#666", "activity"], ["#c8c8c8", "tool calls"], ["#9a9a9a", "trading"], ["#aaa", "x posts"], ["#444", "onchain"]].map(([c, l]) => (
           <div key={l} style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 8 }}>
             <span style={{ width: 9, height: 9, borderRadius: "50%", background: c as string, display: "inline-block" }} /> {l}
           </div>

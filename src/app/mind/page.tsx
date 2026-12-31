@@ -132,7 +132,7 @@ export default async function MindPage() {
   const [dreamsRaw, contempsRaw, feedRaw, tradesRaw, onchain, wallets] = await Promise.all([
     sf<any[]>(DREAMS_URL),
     sf<any[]>(CONTEMPS_URL),
-    sf<any>(FEED_URL),
+    sf<any>(FEED_URL, { cache: "no-store" }),
     sf<any[]>(TRADES_URL),
     getOnchain(),
     loadWalletTxCounts(),
@@ -141,7 +141,6 @@ export default async function MindPage() {
   const contemps = contempsRaw ?? [];
   const feed = feedRaw ?? { stats: {}, feed: [] };
   const trades = Array.isArray(tradesRaw) ? tradesRaw : [];
-  const graph = buildGraph(dreams, contemps, feed, onchain as any, trades);
   const mind = await loadMindLifetime({
     dreams,
     contemplations: contemps,
@@ -149,6 +148,7 @@ export default async function MindPage() {
     feed,
     wallets,
   });
+  const graph = buildGraph(dreams, contemps, feed, onchain as any, trades, mind);
   graph.meta = { ...graph.meta, lifetime: mind };
   return <NeuralMap data={graph} />;
 }

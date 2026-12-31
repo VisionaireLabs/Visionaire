@@ -16,7 +16,7 @@ export default function MindPreview({ data }: { data: Graph }) {
     (async () => {
       const ForceGraph = ((await import("force-graph")).default) as any;
       if (disposed || !elRef.current) return;
-      const C: Record<string, string> = { core: "#ffffff", theme: "#dcdcdc", contemplation: "#f2f2f2", dream: "#6f6f6f", activity: "#9a9a9a", trading: "#b0b0b0" };
+      const C: Record<string, string> = { core: "#ffffff", theme: "#dcdcdc", contemplation: "#f2f2f2", dream: "#6f6f6f", activity: "#9a9a9a", trading: "#b0b0b0", toolcalls: "#d0d0d0", xposts: "#b8b8b8", onchain: "#888888" };
 
       let settled = false, cx = 0, cy = 0;
       const t0 = Date.now();

@@ -43,6 +43,9 @@ interface FeedData {
     dreams?: number;
     tweetsToday?: number;
     lifetimeActions?: number;
+    lifetimeActionsSince?: string;
+    lifetimeActionsMethod?: string;
+    xPostsSinceBirth?: number;
     daysAlive: number;
   };
   feed: { time: string; type: string; content: string }[];
@@ -171,7 +174,6 @@ export default async function Home() {
   ]);
   const tradeCalls = tradeCallsRaw ?? [];
   const tradeCallCount = tradeCallsRaw === null ? null : tradeCalls.length;
-  const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] }, undefined, tradeCalls);
   const mind = await loadMindLifetime({
     dreams: dreams ?? [],
     contemplations: contemps ?? [],
@@ -179,6 +181,7 @@ export default async function Home() {
     feed,
     wallets,
   });
+  const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] }, undefined, tradeCalls, mind);
   const previewGraph = { ...mindGraph, nodes: mindGraph.nodes.map(({ text, ...n }) => n) };
   const dreamCount = dreams?.length ?? 0;
   const latestDream = dreams?.[0] ?? null;

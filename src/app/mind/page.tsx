@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { buildGraph } from "./graph";
+import { loadMindLifetime, loadWalletTxCounts } from "./lifetime";
 import NeuralMap from "./NeuralMap";
 
 export const metadata: Metadata = {
@@ -128,17 +129,26 @@ async function getOnchain() {
 }
 
 export default async function MindPage() {
-  const [dreamsRaw, contempsRaw, feedRaw, tradesRaw, onchain] = await Promise.all([
+  const [dreamsRaw, contempsRaw, feedRaw, tradesRaw, onchain, wallets] = await Promise.all([
     sf<any[]>(DREAMS_URL),
     sf<any[]>(CONTEMPS_URL),
     sf<any>(FEED_URL),
     sf<any[]>(TRADES_URL),
     getOnchain(),
+    loadWalletTxCounts(),
   ]);
   const dreams = dreamsRaw ?? [];
   const contemps = contempsRaw ?? [];
   const feed = feedRaw ?? { stats: {}, feed: [] };
   const trades = Array.isArray(tradesRaw) ? tradesRaw : [];
   const graph = buildGraph(dreams, contemps, feed, onchain as any, trades);
+  const mind = await loadMindLifetime({
+    dreams,
+    contemplations: contemps,
+    trades,
+    feed,
+    wallets,
+  });
+  graph.meta = { ...graph.meta, lifetime: mind };
   return <NeuralMap data={graph} />;
 }

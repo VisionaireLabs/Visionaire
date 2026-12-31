@@ -12,6 +12,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
 
   const stats = (data.meta.stats || {}) as any;
   const counts = (data.meta.counts || {}) as any;
+  const lifetime = (data.meta.lifetime || {}) as any;
 
   useEffect(() => {
     let G: any;
@@ -153,7 +154,8 @@ export default function NeuralMap({ data }: { data: Graph }) {
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
           <b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive<br />
           <b style={{ color: "#fff" }}>{counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{counts.contemplations ?? 0}</b> contemplations<br />
-          <b style={{ color: "#fff" }}>{counts.activity ?? 0}</b> signals · <b style={{ color: "#fff" }}>{counts.trading ?? 0}</b> trading · <b style={{ color: "#fff" }}>{counts.themes ?? 0}</b> themes
+          <b style={{ color: "#fff" }}>{counts.activity ?? 0}</b> signals · <b style={{ color: "#fff" }}>{counts.trading ?? 0}</b> trading · <b style={{ color: "#fff" }}>{counts.themes ?? 0}</b> themes<br />
+          <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind
         </div>
       </div>
 

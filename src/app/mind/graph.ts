@@ -34,15 +34,6 @@ function themesIn(text: string): string[] {
 }
 const trim = (s: string | undefined, n = 8000) => (s || "").slice(0, n);
 
-const ACTION_TYPES = new Set(["dream", "contemplation", "activity", "trading"]);
-
-// Action nodes only. Structural nodes (being, theme hubs, forest, trading
-// hub, on-chain wallets/state) are excluded so the homepage MIND stat
-// matches the actions the map actually plots.
-export function countMindActions(graph: Graph): number {
-  return graph.nodes.filter((n) => ACTION_TYPES.has(n.type) && n.id !== "trading::hub").length;
-}
-
 export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: any, trades?: any[]): Graph {
   const stats = feed?.stats || {};
   const activity: any[] = feed?.feed || [];

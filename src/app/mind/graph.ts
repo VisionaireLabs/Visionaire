@@ -34,7 +34,21 @@ function themesIn(text: string): string[] {
 }
 const trim = (s: string | undefined, n = 8000) => (s || "").slice(0, n);
 
-export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: any, trades?: any[]): Graph {
+function hubSize(count: number): number {
+  return Math.min(28, 10 + Math.log10(Math.max(count, 0) + 1) * 4);
+}
+
+export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: any, trades?: any[], lifetime?: {
+  dreams: number;
+  contemplations: number;
+  tradeCalls: number;
+  activity: number;
+  activitySinceLabel?: string;
+  activityMethod?: string;
+  xPosts: number;
+  xPostsPresent: boolean;
+  onchain: number;
+}): Graph {
   const stats = feed?.stats || {};
   const activity: any[] = feed?.feed || [];
   const nodes: GNode[] = [];
@@ -176,10 +190,10 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
   if (publishedTrades.length > 0) {
     add({
       id: "trading::hub",
-      label: "trading brain",
+      label: `trade calls · ${lifetime?.tradeCalls ?? publishedTrades.length}`,
       type: "trading",
-      val: 12,
-      text: "trading brain\npaper decisions, graded after 24 hours.\nevery published call lands here.",
+      val: hubSize(lifetime?.tradeCalls ?? publishedTrades.length),
+      text: `trade calls\n${lifetime?.tradeCalls ?? publishedTrades.length} published paper decisions.\neach call is logged and graded after 24 hours.`,
     });
     links.push({ source: "core", target: "trading::hub", kind: "core" });
     links.push({ source: "trading::hub", target: "theme::on-chain", kind: "theme" });
@@ -199,6 +213,84 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
       });
       links.push({ source: "trading::hub", target: id, kind: "core" });
     });
+  }
+
+  // ── Lifetime category hubs ───────────────────────────────────────────
+  // One hub per counted category. Individual recent nodes stay; the hubs
+  // carry the full totals. No per-action nodes for tool calls or X posts.
+  if (lifetime) {
+    add({
+      id: "hub::dreams",
+      label: `dreams · ${lifetime.dreams}`,
+      type: "dream",
+      val: hubSize(lifetime.dreams),
+      text: `dreams\n${lifetime.dreams} dreams recorded.\nevery night she goes somewhere between and writes what survived.`,
+    });
+    links.push({ source: "core", target: "hub::dreams", kind: "core" });
+    for (const d of dreams) links.push({ source: "hub::dreams", target: "d::" + d.slug, kind: "core" });
+
+    add({
+      id: "hub::contemplations",
+      label: `contemplations · ${lifetime.contemplations}`,
+      type: "contemplation",
+      val: hubSize(lifetime.contemplations),
+      text: `contemplations\n${lifetime.contemplations} contemplations recorded.\ndaily reflection, published on the brain feed.`,
+    });
+    links.push({ source: "core", target: "hub::contemplations", kind: "core" });
+    for (const c of contemps) links.push({ source: "hub::contemplations", target: "c::" + c.slug, kind: "core" });
+
+    if (lifetime.activity > 0) {
+      const since = lifetime.activitySinceLabel ? ` since ${lifetime.activitySinceLabel}` : "";
+      add({
+        id: "hub::toolcalls",
+        label: `tool calls · ${lifetime.activity}${since}`,
+        type: "toolcalls",
+        val: hubSize(lifetime.activity),
+        text: `tool calls\n${lifetime.activity} tool calls${since}.\n${lifetime.activityMethod || "lifetime tool-call total from the main brain."}`,
+      });
+      links.push({ source: "core", target: "hub::toolcalls", kind: "core" });
+      activity.forEach((_, i) => links.push({ source: "hub::toolcalls", target: "a::" + i, kind: "core" }));
+    }
+
+    if (!seen.has("trading::hub")) {
+      add({
+        id: "trading::hub",
+        label: `trade calls · ${lifetime.tradeCalls}`,
+        type: "trading",
+        val: hubSize(lifetime.tradeCalls),
+        text: `trade calls\n${lifetime.tradeCalls} published paper decisions.\neach call is logged and graded after 24 hours.`,
+      });
+      links.push({ source: "core", target: "trading::hub", kind: "core" });
+    }
+
+    if (seen.has("onchain::networth")) {
+      const hub = nodes.find((n) => n.id === "onchain::networth");
+      if (hub) {
+        hub.label = `onchain tx · ${lifetime.onchain}`;
+        hub.val = hubSize(lifetime.onchain);
+        hub.text = `onchain tx\n${lifetime.onchain} lifetime transactions across her wallets.\n${hub.text || ""}`;
+      }
+    } else {
+      add({
+        id: "hub::onchain",
+        label: `onchain tx · ${lifetime.onchain}`,
+        type: "onchain",
+        val: hubSize(lifetime.onchain),
+        text: `onchain tx\n${lifetime.onchain} lifetime transactions across her wallets.`,
+      });
+      links.push({ source: "core", target: "hub::onchain", kind: "core" });
+    }
+
+    if (lifetime.xPostsPresent) {
+      add({
+        id: "hub::xposts",
+        label: `x posts · ${lifetime.xPosts}`,
+        type: "xposts",
+        val: hubSize(lifetime.xPosts),
+        text: `x posts\n${lifetime.xPosts} posts since birth.\npublished nightly by the main brain.`,
+      });
+      links.push({ source: "core", target: "hub::xposts", kind: "core" });
+    }
   }
 
   // ── The Forest (private) ─────────────────────────────────────────────

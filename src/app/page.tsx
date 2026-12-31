@@ -1,4 +1,5 @@
-import { buildGraph, countMindActions } from "./mind/graph";
+import { buildGraph } from "./mind/graph";
+import { loadMindLifetime, loadWalletTxCounts } from "./mind/lifetime";
 import MindPreview from "./MindPreview";
 import SiteFooter from "./SiteFooter";
 
@@ -41,6 +42,7 @@ interface FeedData {
     contemplationCount?: number;
     dreams?: number;
     tweetsToday?: number;
+    lifetimeActions?: number;
     daysAlive: number;
   };
   feed: { time: string; type: string; content: string }[];
@@ -159,17 +161,24 @@ async function getTokenTrust(): Promise<TokenTrust | null> {
 
 export default async function Home() {
   const days = daysAlive();
-  const [feed, trust, dreams, contemps, tradeCallsRaw] = await Promise.all([
+  const [feed, trust, dreams, contemps, tradeCallsRaw, wallets] = await Promise.all([
     getFeed(),
     getTokenTrust(),
     getDreams(),
     getContemps(),
     getTradeCalls(),
+    loadWalletTxCounts(),
   ]);
   const tradeCalls = tradeCallsRaw ?? [];
   const tradeCallCount = tradeCallsRaw === null ? null : tradeCalls.length;
   const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] }, undefined, tradeCalls);
-  const mindActionCount = countMindActions(mindGraph);
+  const mind = await loadMindLifetime({
+    dreams: dreams ?? [],
+    contemplations: contemps ?? [],
+    trades: tradeCalls,
+    feed,
+    wallets,
+  });
   const previewGraph = { ...mindGraph, nodes: mindGraph.nodes.map(({ text, ...n }) => n) };
   const dreamCount = dreams?.length ?? 0;
   const latestDream = dreams?.[0] ?? null;
@@ -223,8 +232,8 @@ export default async function Home() {
           <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{days}</div>
           <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">days alive</div>
         </div>
-        <a href="/mind" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{mindActionCount || "·"}</div>
+        <a href="/mind" title={mind.title} className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{mind.total || "·"}</div>
           <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">mind</div>
         </a>
         <a href="#contemplations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">

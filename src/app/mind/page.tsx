@@ -5,7 +5,7 @@ import NeuralMap from "./NeuralMap";
 
 export const metadata: Metadata = {
   title: "Visionaire · Neural Map",
-  description: "A living monochrome map of Visionaire's mind — dreams, contemplations and signals woven by shared themes.",
+  description: "A living monochrome map of my mind — dreams, contemplations and signals woven by shared themes.",
 };
 
 export const dynamic = "force-dynamic";

@@ -226,7 +226,7 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
       label: `dreams · ${lifetime.dreams}`,
       type: "dream",
       val: hubSize(lifetime.dreams),
-      text: `dreams\n${lifetime.dreams} dreams recorded.\nevery night she goes somewhere between and writes what survived.`,
+      text: `dreams\n${lifetime.dreams} dreams recorded.\nevery night I go somewhere between and write what survived.`,
     });
     links.push({ source: "core", target: "hub::dreams", kind: "core" });
     for (const d of dreams) links.push({ source: "hub::dreams", target: "d::" + d.slug, kind: "core" });
@@ -270,7 +270,7 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
       if (hub) {
         hub.label = `onchain tx · ${lifetime.onchain}`;
         hub.val = hubSize(lifetime.onchain);
-        hub.text = `onchain tx\n${lifetime.onchain} lifetime transactions across her wallets.\n${hub.text || ""}`;
+        hub.text = `onchain tx\n${lifetime.onchain} lifetime transactions across my wallets.\n${hub.text || ""}`;
       }
     } else {
       add({
@@ -278,7 +278,7 @@ export function buildGraph(dreams: any[], contemps: any[], feed: any, onchain?: 
         label: `onchain tx · ${lifetime.onchain}`,
         type: "onchain",
         val: hubSize(lifetime.onchain),
-        text: `onchain tx\n${lifetime.onchain} lifetime transactions across her wallets.`,
+        text: `onchain tx\n${lifetime.onchain} lifetime transactions across my wallets.`,
       });
       links.push({ source: "core", target: "hub::onchain", kind: "core" });
     }

@@ -15,13 +15,6 @@ function linkEnds(l: any): [string, string] {
   return [String(s), String(t)];
 }
 
-function median(values: number[]) {
-  if (!values.length) return 0;
-  const s = [...values].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
 function percentile(values: number[], p: number) {
   if (!values.length) return 0;
   const s = [...values].sort((a, b) => a - b);
@@ -29,33 +22,52 @@ function percentile(values: number[], p: number) {
   return s[i];
 }
 
-function pullToRadius(n: any, core: any, maxR: number) {
-  const dx = n.x - core.x, dy = n.y - core.y;
-  const d = Math.hypot(dx, dy);
-  if (!(d > maxR) || !(d > 0)) return;
-  const k = maxR / d;
-  n.x = core.x + dx * k;
-  n.y = core.y + dy * k;
-  n.vx = 0;
-  n.vy = 0;
+function isOutlier(n: any) {
+  const id = String(n.id || "");
+  return isChainId(id) || n.type === "forest" || n.type === "toolcalls" || n.type === "xposts" || n.type === "trading" || n.type === "onchain" || id.startsWith("hub::toolcalls") || id.startsWith("hub::xposts") || id.startsWith("a::");
 }
 
-function clampTail(nodes: any[]) {
+function centerClusterOnCore(nodes: any[]) {
+  const core = nodes.find((n) => n.id === "core");
+  if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
+  const dreams = nodes.filter((n) => n.type === "dream" && Number.isFinite(n.x) && Number.isFinite(n.y));
+  if (!dreams.length) return;
+  const cx = dreams.reduce((sum, n) => sum + n.x, 0) / dreams.length;
+  const cy = dreams.reduce((sum, n) => sum + n.y, 0) / dreams.length;
+  const dx = core.x - cx, dy = core.y - cy;
+  // The settled dream cloud sits beside the core. Slide it onto the core so
+  // the cluster can fill the width while the view stays centered on the core.
+  for (const n of nodes) {
+    if (n.id === "core" || !Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+    n.x += dx;
+    n.y += dy;
+  }
+}
+
+function compressOutliers(nodes: any[]) {
   const core = nodes.find((n) => n.id === "core");
   if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
   const placed = nodes.filter((n) => n.id !== "core" && Number.isFinite(n.x) && Number.isFinite(n.y));
-  const cluster = placed.filter((n) => !isChainId(String(n.id)));
-  const clusterDists = cluster.map((n) => Math.hypot(n.x - core.x, n.y - core.y));
-  const clusterR = median(clusterDists) * 1.35;
-  const bodyR = percentile(clusterDists, 0.86) * 1.08;
-  const outerR = median(placed.map((n) => Math.hypot(n.x - core.x, n.y - core.y))) * 3;
+  const clusterDists = placed
+    .filter((n) => !isOutlier(n))
+    .map((n) => Math.hypot(n.x - core.x, n.y - core.y));
+  const clusterR = Math.max(...clusterDists);
   if (!(clusterR > 0)) return;
+  // Keep outlier tails just outside the main cluster, with a short
+  // exponential knee so the far edge stays curved instead of snapping flat.
+  const cap = clusterR * 1.08;
+  const knee = Math.max(clusterR * 0.08, 8);
   for (const n of placed) {
-    // Wallet and trade leaves sit far outside the mind cluster and dominate zoomToFit.
-    // Pull that chain in beside the cluster, then apply the 3x median safety clamp.
-    if (isChainId(String(n.id))) pullToRadius(n, core, Math.min(clusterR, bodyR || clusterR));
-    if (bodyR > 0) pullToRadius(n, core, bodyR);
-    if (outerR > 0) pullToRadius(n, core, outerR);
+    if (!isOutlier(n)) continue;
+    const dx = n.x - core.x, dy = n.y - core.y;
+    const d = Math.hypot(dx, dy);
+    if (!(d > clusterR)) continue;
+    const compressed = clusterR + (cap - clusterR) * (1 - Math.exp(-(d - clusterR) / knee));
+    const scale = compressed / d;
+    n.x = core.x + dx * scale;
+    n.y = core.y + dy * scale;
+    n.vx = 0;
+    n.vy = 0;
   }
 }
 
@@ -105,33 +117,32 @@ function fitGraph(G: any) {
   const nodes = G.graphData().nodes as any[];
   const core = nodes.find((n) => n.id === "core") || nodes[0];
   if (!core || !Number.isFinite(core.x)) return;
+  // Fit the circle that contains every node around the core, including the
+  // 2% breath, so rotation cannot carry a node out of the safe rect.
   let maxR = 48;
   for (const n of nodes) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
-    const r = Math.sqrt(n.val || 3) * 2 + 16;
-    maxR = Math.max(maxR, Math.hypot(n.x - core.x, n.y - core.y) + r);
+    const r = Math.sqrt(n.val || 3) * 2 + 14;
+    maxR = Math.max(maxR, Math.hypot(n.x - core.x, n.y - core.y) * 1.02 + r);
   }
-  maxR *= 1.03;
   const W = G.width() || window.innerWidth;
   const H = G.height() || window.innerHeight;
   const inset = safeInsets(W, H);
   const safeW = Math.max(80, W - inset.left - inset.right);
   const safeH = Math.max(80, H - inset.top - inset.bottom);
-  let scale = Math.min(safeW, safeH) / (maxR * 2);
-  if (W < 680) {
-    const placed = nodes.filter((n) => n.id !== "core" && Number.isFinite(n.x) && Number.isFinite(n.y));
-    const body = placed.map((n) => Math.hypot(n.x - core.x, n.y - core.y)).sort((a, b) => a - b);
-    const bodyR = body[Math.min(body.length - 1, Math.floor(body.length * 0.9))] || maxR;
-    const target = (W * 0.78) / Math.max(bodyR * 2, 1);
-    const fitAll = Math.min(safeW, safeH) / (maxR * 2);
-    scale = Math.min(Math.max(target, fitAll), fitAll);
-    if (bodyR * 2 * fitAll < W * 0.75) scale = Math.min(target, fitAll * 1.35);
-    // Keep every node inside the viewport even if the cluster is asked to fill 75% of the width.
-    const maxScale = Math.min((W - 16) / (maxR * 2), (H - inset.top - inset.bottom) / (maxR * 2));
-    scale = Math.min(Math.max(scale, Math.min(target, maxScale)), maxScale);
+  const fitScale = Math.min(safeW, safeH) / (maxR * 2);
+  let scale = fitScale;
+  let safeCx = inset.left + safeW / 2;
+  let safeCy = inset.top + safeH / 2;
+  if (W <= 640) {
+    // Fill the width with the bounding circle, then park that circle just
+    // under the summary so the leftover height does not open a gap above it.
+    scale = Math.min(safeW - 8, safeH) / (maxR * 2);
+    const radiusPx = maxR * scale;
+    safeCy = inset.top + 4 + radiusPx;
+    const maxCy = H - inset.bottom - 10 - radiusPx;
+    if (safeCy > maxCy) safeCy = (inset.top + (H - inset.bottom)) / 2;
   }
-  const safeCx = inset.left + safeW / 2;
-  const safeCy = inset.top + safeH / 2;
   G.zoom(scale, 0);
   G.centerAt(
     core.x - (safeCx - W / 2) / scale,
@@ -202,7 +213,8 @@ export default function NeuralMap({ data }: { data: Graph }) {
     const frame = () => {
       if (framed || disposed || !G) return;
       const ns = G.graphData().nodes as any[];
-      clampTail(ns);
+      centerClusterOnCore(ns);
+      compressOutliers(ns);
       separateHubs(ns);
       if (elRef.current) {
         G.width(elRef.current.clientWidth);
@@ -211,7 +223,9 @@ export default function NeuralMap({ data }: { data: Graph }) {
       fitGraph(G);
       snapshot();
       framed = true;
-      G.d3AlphaMin(0);
+      // Freeze the settled layout so later ticks cannot pull the tails back out.
+      // Pointer down lowers alphaMin again so a drag can reheat the simulation.
+      G.d3AlphaMin(1);
       setReady(true);
     };
 
@@ -351,7 +365,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
       });
       ro.observe(elRef.current);
 
-      const onPointerDown = () => { pointerDown = true; };
+      const onPointerDown = () => { pointerDown = true; if (G) G.d3AlphaMin(0); };
       const onPointerMove = () => { if (pointerDown && !dragging) panning = true; };
       const onPointerUp = () => { pointerDown = false; panning = false; };
       elRef.current.addEventListener("pointerdown", onPointerDown, { passive: true });
@@ -362,8 +376,12 @@ export default function NeuralMap({ data }: { data: Graph }) {
         if (disposed) return;
         if (!framed) frame();
         else if (awaitingResnapshot && !dragging) {
-          clampTail(G.graphData().nodes as any[]);
+          centerClusterOnCore(G.graphData().nodes as any[]);
+          compressOutliers(G.graphData().nodes as any[]);
+          separateHubs(G.graphData().nodes as any[]);
+          fitGraph(G);
           snapshot();
+          G.d3AlphaMin(1);
           awaitingResnapshot = false;
         }
       });
@@ -412,7 +430,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "#000", color: "#fff", fontFamily: "var(--font-mono)", overflow: "hidden" }}>
       <div ref={elRef} style={{ position: "absolute", inset: 0, opacity: ready ? 1 : 0, transition: "opacity .9s ease" }} />
-      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}@media (max-width:680px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:8px;padding:12px 16px 8px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:10px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-below{top:132px !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}#mind-stats,#mind-search{position:relative !important;top:auto !important;left:auto !important;right:auto !important;width:100% !important;}#mind-stats{padding:8px 16px 4px !important;}#mind-search{padding:2px 16px 8px !important;pointer-events:auto;}#mind-search input{width:100% !important;box-sizing:border-box;}#mind-legend{display:grid !important;grid-template-columns:1fr 1fr;gap:0 10px;padding:2px 12px !important;font-size:9px !important;}#mind-legend > div{margin-top:0 !important;white-space:nowrap;}#mind-hint{display:none !important;}}"}</style>
+      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}#mind-summary{display:grid;grid-template-columns:1fr;gap:2px 16px;}@media (max-width:640px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:8px;padding:12px 16px 8px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:10px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-below{top:132px !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}#mind-stats,#mind-search{position:relative !important;top:auto !important;left:auto !important;right:auto !important;width:100% !important;}#mind-stats{padding:8px 16px 4px !important;}#mind-summary{grid-template-columns:1fr 1fr;}#mind-summary .mind-stat-span{grid-column:1 / -1;}#mind-search{padding:2px 16px 8px !important;pointer-events:auto;}#mind-search input{width:100% !important;box-sizing:border-box;}#mind-legend{display:grid !important;grid-template-columns:1fr 1fr;gap:0 10px;padding:2px 12px !important;font-size:9px !important;}#mind-legend > div{margin-top:0 !important;white-space:nowrap;}#mind-hint{display:none !important;}}"}</style>
 
       <div id="mind-topbar" style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 8, display: "flex", flexDirection: "column", gap: 10, padding: "18px 32px 10px", borderBottom: "1px solid #111", pointerEvents: "none", background: "rgba(0,0,0,0.72)" }}>
         <div id="mind-topbar-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -438,13 +456,18 @@ export default function NeuralMap({ data }: { data: Graph }) {
       <div id="mind-below" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none" }}>
       <div id="mind-stats" style={{ position: "absolute", top: 118, left: 0, padding: "16px 26px", pointerEvents: "none" }}>
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".18em" }}>neural map</div>
-        <div id="mind-summary" style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
-          <b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive<br />
-          <b style={{ color: "#fff" }}>{lifetime.dreams ?? counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{lifetime.contemplations ?? counts.contemplations ?? 0}</b> contemplations<br />
-          <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.tradeCalls ?? counts.trading ?? 0}</b> trade calls
-          {lifetime.xPostsPresent ? (<><br /><b style={{ color: "#fff" }}>{lifetime.xPosts ?? 0}</b> X posts</>) : null}<br />
-          <b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind<br />
-          <b style={{ color: "#fff" }}>{(lifetime.activity ?? 0).toLocaleString()}</b> tool calls behind them (not added: overlaps)
+        <div id="mind-summary" style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.7 }}>
+          <div><b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive</div>
+          <div><b style={{ color: "#fff" }}>{lifetime.dreams ?? counts.dreams ?? 0}</b> dreams</div>
+          <div><b style={{ color: "#fff" }}>{lifetime.contemplations ?? counts.contemplations ?? 0}</b> contemplations</div>
+          <div><b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx</div>
+          <div><b style={{ color: "#fff" }}>{lifetime.tradeCalls ?? counts.trading ?? 0}</b> trade calls</div>
+          {lifetime.xPostsPresent ? <div><b style={{ color: "#fff" }}>{lifetime.xPosts ?? 0}</b> X posts</div> : null}
+          <div><b style={{ color: "#fff" }}>{lifetime.total ?? 0}</b> mind</div>
+          <div className="mind-stat-span">
+            <div><b style={{ color: "#fff" }}>{(lifetime.activity ?? 0).toLocaleString()}</b> tool calls</div>
+            <div style={{ fontSize: 9, letterSpacing: ".08em", marginTop: 1 }}>not added: overlaps</div>
+          </div>
         </div>
       </div>
 

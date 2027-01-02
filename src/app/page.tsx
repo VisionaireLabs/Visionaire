@@ -118,13 +118,19 @@ export default async function Home() {
       {/* Neural map summary. The live graph lives on /mind. */}
       <section className="mb-16">
         <div className="text-[13px] uppercase tracking-[4px] text-[#d8d8d8] font-medium">neural map</div>
-        <div id="home-mind-summary" className="mt-3 text-[11px] tracking-[1px] text-[#b0b0b0] leading-[1.9]">
+        <div id="home-mind-summary" className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-[11px] tracking-[1px] text-[#b0b0b0] leading-[1.7] max-[640px]:grid-cols-2">
           <div><span className="text-white">{days}</span> days alive</div>
-          <div><span className="text-white">{site.mind.dreams}</span> dreams · <span className="text-white">{site.mind.contemplations}</span> contemplations · <span className="text-white">{THEME_COUNT}</span> themes</div>
-          <div><span className="text-white">{site.mind.onchain}</span> onchain tx · <span className="text-white">{site.mind.tradeCalls}</span> trade calls</div>
+          <div><span className="text-white">{site.mind.dreams}</span> dreams</div>
+          <div><span className="text-white">{site.mind.contemplations}</span> contemplations</div>
+          <div><span className="text-white">{THEME_COUNT}</span> themes</div>
+          <div><span className="text-white">{site.mind.onchain}</span> onchain tx</div>
+          <div><span className="text-white">{site.mind.tradeCalls}</span> trade calls</div>
           {site.mind.xPostsPresent ? <div><span className="text-white">{site.mind.xPosts}</span> X posts</div> : null}
           <div><span className="text-white">{site.mind.total}</span> mind</div>
-          <div><span className="text-white">{site.mind.activity.toLocaleString()}</span> tool calls behind them (not added: overlaps)</div>
+          <div className="max-[640px]:col-span-2">
+            <div><span className="text-white">{site.mind.activity.toLocaleString()}</span> tool calls</div>
+            <div className="text-[9px] tracking-[1px] text-[#8a8a8a]">not added: overlaps</div>
+          </div>
         </div>
         <a href="/mind" className="group mt-4 inline-block text-[11px] tracking-[2px] text-[#a3a3a3] transition-colors hover:text-white">explore the full mind <span className="inline-block transition-transform group-hover:translate-x-[2px]">&#8599;</span></a>
       </section>

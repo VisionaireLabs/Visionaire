@@ -24,6 +24,8 @@ const THEMES: Record<string, string[]> = {
   growth: ["evolv", " grow", "learn", "change", "becoming"],
 };
 
+export const THEME_COUNT = Object.keys(THEMES).length;
+
 function themesIn(text: string): string[] {
   const t = (text || "").toLowerCase();
   const out: string[] = [];

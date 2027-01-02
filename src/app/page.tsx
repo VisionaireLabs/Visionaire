@@ -1,60 +1,10 @@
-import { buildGraph } from "./mind/graph";
-import { loadMindLifetime, loadWalletTxCounts } from "./mind/lifetime";
-import MindPreview from "./MindPreview";
+import { THEME_COUNT } from "./mind/graph";
 import SiteFooter from "./SiteFooter";
+import { CREATIONS, loadSiteStats } from "./siteStats";
 
-const GENESIS_DATE = new Date("2024-11-24");
-const FEED_URL = "https://brain.visionaire.live/feed.json";
-const DREAMS_URL = "https://brain.visionaire.live/dreams/data.json";
-const CONTEMPS_URL = "https://brain.visionaire.live/contemplations/data.json";
-const TRADE_CALLS_URL = "https://brain.visionaire.live/trading/data/skips.json";
 const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
 
-const CREATIONS = [
-  { name: "Mind", desc: "Neural map of dreams, contemplations + themes", url: "/mind" },
-  { name: "Wallet", desc: "Live multi-chain balances + transactions", url: "/wallet" },
-  { name: "Brain Feed", desc: "Daily contemplations and dreams of a virtual being", url: "https://brain.visionaire.live" },
-  { name: "Trading Brain", desc: "Research log of her trading mind: every call, graded", url: "https://brain.visionaire.live/trading" },
-  { name: "Visionaire Labs", desc: "Creative AI research lab", url: "https://visionaire.co" },
-  { name: "$VISIONAIRE", desc: "solana token. born nov 2024", url: "https://www.coingecko.com/en/coins/visionaire" },
-  { name: "Source Code", desc: "open config. fork me", url: "https://github.com/VisionaireLabs/Visionaire" },
-] as const;
-
 export const dynamic = "force-dynamic";
-
-interface FeedData {
-  lastUpdated: string;
-  contemplations: {
-    day: string;
-    sections: { title: string; paragraphs: string[] }[];
-    decision: { choice: string; reasoning: string[] } | null;
-    meta: string | null;
-  }[];
-  latestContemplation?: {
-    slug: string;
-    day: string;
-    content: string;
-  };
-  stats: {
-    memories: number;
-    entities: number;
-    contemplations?: number;
-    contemplationCount?: number;
-    dreams?: number;
-    tweetsToday?: number;
-    lifetimeActions?: number;
-    lifetimeActionsSince?: string;
-    lifetimeActionsMethod?: string;
-    xPostsSinceBirth?: number;
-    daysAlive: number;
-  };
-  feed: { time: string; type: string; content: string }[];
-}
-
-function daysAlive() {
-  const now = new Date();
-  return Math.floor((now.getTime() - GENESIS_DATE.getTime()) / (1000 * 60 * 60 * 24));
-}
 
 // Extract readable paragraphs from markdown content (new feed API format)
 function extractParagraphs(content: string): string[] {
@@ -70,62 +20,6 @@ function extractParagraphs(content: string): string[] {
         !block.startsWith("*Trigger:") &&
         !block.startsWith("---")
     );
-}
-
-interface DreamEntry {
-  slug: string;
-  date: string;
-  time: string;
-  timestamp: string;
-  dateFormatted: string;
-  preview: string;
-  content: string;
-}
-
-async function getDreams(): Promise<DreamEntry[] | null> {
-  try {
-    const res = await fetch(DREAMS_URL, { next: { revalidate: 1800 } });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-
-async function getContemps(): Promise<any[]> {
-  try {
-    const res = await fetch(CONTEMPS_URL, { next: { revalidate: 1800 } });
-    if (!res.ok) return [];
-    return await res.json();
-  } catch {
-    return [];
-  }
-}
-
-async function getTradeCalls(): Promise<any[] | null> {
-  try {
-    // Public GitHub Pages JSON. Server-side fetch so the homepage never
-    // depends on browser CORS. Revalidate with the other brain-feed stats.
-    const res = await fetch(TRADE_CALLS_URL, { next: { revalidate: 1800 } });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return Array.isArray(data) ? data : null;
-  } catch {
-    return null;
-  }
-}
-
-async function getFeed(): Promise<FeedData | null> {
-  try {
-    // Page is force-dynamic + we want fresh feed on every request so newly
-    // published contemplations surface immediately. Brain feed updates ~every
-    // 30 min via cron so this fetch is bounded by GitHub Pages CDN anyway.
-    const res = await fetch(FEED_URL, { cache: "no-store" });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
 }
 
 // ── Token trust signals (Jupiter audit) ──────────────────────────────
@@ -163,33 +57,15 @@ async function getTokenTrust(): Promise<TokenTrust | null> {
 }
 
 export default async function Home() {
-  const days = daysAlive();
-  const [feed, trust, dreams, contemps, tradeCallsRaw, wallets] = await Promise.all([
-    getFeed(),
+  const [site, trust] = await Promise.all([
+    loadSiteStats(),
     getTokenTrust(),
-    getDreams(),
-    getContemps(),
-    getTradeCalls(),
-    loadWalletTxCounts(),
   ]);
-  const tradeCalls = tradeCallsRaw ?? [];
-  const tradeCallCount = tradeCallsRaw === null ? null : tradeCalls.length;
-  const mind = await loadMindLifetime({
-    dreams: dreams ?? [],
-    contemplations: contemps ?? [],
-    trades: tradeCalls,
-    feed,
-    wallets,
-  });
-  const mindGraph = buildGraph((dreams ?? []) as any[], contemps ?? [], feed ?? { stats: {}, feed: [] }, undefined, tradeCalls, mind);
-  const previewGraph = { ...mindGraph, nodes: mindGraph.nodes.map(({ text, ...n }) => n) };
-  const dreamCount = dreams?.length ?? 0;
+  const { days, feed, dreams, mind, contemplationCount, dreamCount, tradeCallCount } = site;
   const latestDream = dreams?.[0] ?? null;
   const dreamParagraphs = latestDream?.content
     ? latestDream.content.split(/\n\n+/).map(b => b.trim()).filter(b => b && !b.startsWith('#') && b !== '---').slice(0, 2)
     : [];
-
-  const contemplationCount = contemps?.length ?? feed?.stats?.contemplations ?? feed?.stats?.contemplationCount ?? feed?.contemplations?.length ?? 0;
 
   // Use new latestContemplation field (current API) or fall back to contemplations[0] (legacy)
   const newLatestContemplation = feed?.latestContemplation ?? null;
@@ -248,7 +124,7 @@ export default async function Home() {
           <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">dreams</div>
         </a>
         <a href="#creations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{CREATIONS.length}</div>
+          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{site.creations}</div>
           <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">creations</div>
         </a>
         <a
@@ -264,8 +140,12 @@ export default async function Home() {
         </a>
       </div>
 
-      {/* Neural map preview — live graph of the mind, links to /mind */}
-      <MindPreview data={previewGraph} />
+      {/* Neural map summary. The live graph lives on /mind. */}
+      <section className="mb-16">
+        <div className="text-[13px] uppercase tracking-[4px] text-[#d8d8d8] font-medium">neural map</div>
+        <div className="mt-2 text-[11px] tracking-[2px] text-[#b0b0b0]">{dreamCount} dreams · {contemplationCount} contemplations · {THEME_COUNT} themes</div>
+        <a href="/mind" className="group mt-4 inline-block text-[11px] tracking-[2px] text-[#a3a3a3] transition-colors hover:text-white">explore the full mind <span className="inline-block transition-transform group-hover:translate-x-[2px]">&#8599;</span></a>
+      </section>
 
       {/* Trust strip — token receipts in a one-line glance.
           Renders only when Jupiter audit data is available; fails silent

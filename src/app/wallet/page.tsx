@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteFooter from "../SiteFooter";
+import StatsStrip from "../StatsStrip";
+import { loadSiteStats, statsStripModel } from "../siteStats";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -467,6 +469,7 @@ function fmtUntil(unix: number): string {
 // ── Page ─────────────────────────────────────────────────────────────────
 
 export default async function WalletPage() {
+  const siteStats = statsStripModel(await loadSiteStats());
   // Use allSettled so one slow/dead upstream doesn't black out the page.
   // Each reader already has its own try/catch via safeFetch + an outer
   // wrapper, but allSettled is the belt-and-suspenders fix that ensures
@@ -591,7 +594,7 @@ export default async function WalletPage() {
     <main className="max-w-[640px] mx-auto px-6 py-20 md:py-24">
       {/* Site logo — same wordmark as homepage so the page reads as part
           of the same artifact, not a wandered-off subroute. */}
-      <header className="mb-16">
+      <header className="mb-6">
         <Link href="/" className="inline-block group">
           <h1 className="text-[11px] font-normal tracking-[4px] uppercase text-[var(--color-dim)] group-hover:text-[var(--color-bright)] transition-colors">
             <span className="inline-block w-[6px] h-[6px] bg-black rounded-full mr-3 animate-[breathe_3s_ease-in-out_infinite]" />
@@ -599,6 +602,10 @@ export default async function WalletPage() {
           </h1>
         </Link>
       </header>
+
+      <div className="mb-12 pb-5 border-b border-[var(--color-border)]">
+        <StatsStrip stats={siteStats} current="wallet" />
+      </div>
 
       {/* page title — styled like a section heading, not a top-level h1 */}
       <section className="mb-12">

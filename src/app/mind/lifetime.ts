@@ -36,15 +36,13 @@ export type MindLifetime = {
 
 const SOL_RPC = "https://api.mainnet-beta.solana.com";
 const BASE_RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
-const HOUR = 3600;
-
 const lastGood: Partial<Record<keyof WalletTxCounts, number>> = {};
 
 async function fetchJson<T>(url: string, opts?: RequestInit): Promise<T | null> {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const r = await fetch(url, {
-        next: { revalidate: HOUR },
+        cache: "no-store",
         signal: AbortSignal.timeout(12000),
         ...opts,
       });

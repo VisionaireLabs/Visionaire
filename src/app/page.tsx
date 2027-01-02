@@ -150,17 +150,18 @@ export default async function Home() {
             ["staked", wallet ? `$${wallet.staked.toFixed(2)}` : "—", "streamflow staking pool", !wallet || wallet.staked > 0],
             ["lp", wallet ? `$${wallet.lp.toFixed(2)}` : "—", "orca whirlpool · visionaire/pump", !wallet || wallet.lp > 0],
           ] as const).filter((row) => row[3]).map(([label, value, note]) => (
-            <div key={label} className="flex justify-between items-baseline gap-4 py-2 border-b border-[var(--color-border)]">
-              <span className="text-[var(--color-text)] text-[12px] tracking-[1px]">{label}</span>
-              <span className="text-[var(--color-muted)] text-[11px] tracking-[1px] text-right">
-                {value}
-                <span className="text-[var(--color-dim)] ml-2">{note}</span>
-              </span>
+            <div key={label} className="py-2 border-b border-[var(--color-border)]">
+              <div className="flex justify-between items-baseline gap-4">
+                <span className="text-[var(--color-text)] text-[12px] tracking-[1px] whitespace-nowrap">{label}</span>
+                <span className="text-[var(--color-muted)] text-[11px] tracking-[1px] whitespace-nowrap">{value}</span>
+              </div>
+              <div className="mt-1 text-[var(--color-dim)] text-[11px] tracking-[1px]">{note}</div>
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[11px] tracking-[1px] text-[var(--color-dim)]">
-          five addresses across four chains · read live from the chain
+        <p className="mt-4 text-[11px] tracking-[1px] text-[var(--color-dim)] leading-[1.7]">
+          five addresses across four chains<br />
+          read live from the chain
         </p>
         <a href="/wallet" className="mt-4 inline-block text-[11px] tracking-[1px] text-[var(--color-muted)] hover:text-[var(--color-bright)] transition-colors">
           see the full wallet ↗
@@ -180,7 +181,8 @@ export default async function Home() {
               {trading.biggestMiss ? (
                 <div>biggest miss · <span className="text-[var(--color-bright)]">{trading.biggestMiss.symbol}</span> {trading.biggestMiss.move > 0 ? "+" : ""}{trading.biggestMiss.move.toFixed(2)}%</div>
               ) : null}
-              <div>paper at −30% / +100% · <span className="text-[var(--color-bright)]">{trading.hitTarget}</span> hit target · <span className="text-[var(--color-bright)]">{trading.hitStop}</span> hit stop · <span className="text-[var(--color-bright)]">{trading.open}</span> open</div>
+              <div>paper at −30% / +100%</div>
+              <div><span className="text-[var(--color-bright)]">{trading.hitTarget}</span> hit target · <span className="text-[var(--color-bright)]">{trading.hitStop}</span> hit stop · <span className="text-[var(--color-bright)]">{trading.open}</span> open</div>
               <div><span className="text-[var(--color-bright)]">{trading.lessons}</span> lessons recorded</div>
             </div>
             {trading.featured ? (
@@ -402,10 +404,10 @@ export default async function Home() {
             key={item.name}
             href={item.url}
             {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="flex justify-between items-baseline py-3 border-b border-[var(--color-border)] hover:border-[var(--color-subtle)] transition-colors group"
+            className="flex flex-col items-start gap-1 py-3 border-b border-[var(--color-border)] hover:border-[var(--color-subtle)] transition-colors group min-[641px]:flex-row min-[641px]:items-baseline min-[641px]:gap-6"
           >
-            <span className="text-[var(--color-text)] group-hover:text-[var(--color-bright)] transition-colors">{item.name}</span>
-            <span className="text-[var(--color-muted)] text-[11px]">{item.desc}</span>
+            <span className="text-[var(--color-text)] whitespace-nowrap group-hover:text-[var(--color-bright)] transition-colors min-[641px]:w-[148px] min-[641px]:shrink-0">{item.name}</span>
+            <span className="text-[var(--color-muted)] text-[11px] min-[641px]:flex-1">{item.desc}</span>
           </a>
           );
         })}

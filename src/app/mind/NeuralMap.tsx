@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Graph, GNode } from "./graph";
 import StatsStrip from "../StatsStrip";
 
@@ -41,6 +42,21 @@ function centerClusterOnCore(nodes: any[]) {
     if (n.id === "core" || !Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
     n.x += dx;
     n.y += dy;
+  }
+}
+
+function separateStacked(nodes: any[]) {
+  const seen = new Map<string, number>();
+  for (const n of nodes) {
+    if (n.id === "core" || !Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+    const key = `${n.x.toFixed(0)},${n.y.toFixed(0)}`;
+    const count = seen.get(key) || 0;
+    if (count) {
+      const ang = count * 1.9;
+      n.x += Math.cos(ang) * 16 * count;
+      n.y += Math.sin(ang) * 16 * count;
+    }
+    seen.set(key, count + 1);
   }
 }
 
@@ -158,6 +174,42 @@ export default function NeuralMap({ data }: { data: Graph }) {
   const selRef = useRef<string | null>(null);
   const [sel, setSel] = useState<GNode | null>(null);
   const [ready, setReady] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  useEffect(() => {
+    if (!sel) return;
+    const body = document.body;
+    const html = document.documentElement;
+    const scrollY = window.scrollY;
+    const prev = {
+      bodyOverflow: body.style.overflow,
+      htmlOverflow: html.style.overflow,
+      bodyPosition: body.style.position,
+      bodyTop: body.style.top,
+      bodyWidth: body.style.width,
+      bodyLeft: body.style.left,
+      bodyRight: body.style.right,
+    };
+    body.style.overflow = "hidden";
+    html.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    return () => {
+      body.style.overflow = prev.bodyOverflow;
+      html.style.overflow = prev.htmlOverflow;
+      body.style.position = prev.bodyPosition;
+      body.style.top = prev.bodyTop;
+      body.style.width = prev.bodyWidth;
+      body.style.left = prev.bodyLeft;
+      body.style.right = prev.bodyRight;
+      window.scrollTo(0, scrollY);
+    };
+  }, [sel]);
 
   const stats = (data.meta.stats || {}) as any;
   const counts = (data.meta.counts || {}) as any;
@@ -215,6 +267,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
       const ns = G.graphData().nodes as any[];
       centerClusterOnCore(ns);
       compressOutliers(ns);
+      separateStacked(ns);
       separateHubs(ns);
       if (elRef.current) {
         G.width(elRef.current.clientWidth);
@@ -378,6 +431,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
         else if (awaitingResnapshot && !dragging) {
           centerClusterOnCore(G.graphData().nodes as any[]);
           compressOutliers(G.graphData().nodes as any[]);
+          separateStacked(G.graphData().nodes as any[]);
           separateHubs(G.graphData().nodes as any[]);
           fitGraph(G);
           snapshot();
@@ -428,9 +482,9 @@ export default function NeuralMap({ data }: { data: Graph }) {
 
   const dim = "#a3a3a3";
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#000", color: "#fff", fontFamily: "var(--font-mono)", overflow: "hidden" }}>
+    <div id="mind-root" data-panel-open={sel ? "true" : "false"} style={{ position: "fixed", inset: 0, background: "#000", color: "#fff", fontFamily: "var(--font-mono)", overflow: "hidden" }}>
       <div ref={elRef} style={{ position: "absolute", inset: 0, opacity: ready ? 1 : 0, transition: "opacity .9s ease" }} />
-      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}#mind-summary{display:grid;grid-template-columns:1fr;gap:2px 16px;}@media (max-width:640px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:8px;padding:12px 16px 8px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:10px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-below{top:132px !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}#mind-stats,#mind-search{position:relative !important;top:auto !important;left:auto !important;right:auto !important;width:100% !important;}#mind-stats{padding:8px 16px 4px !important;}#mind-summary{grid-template-columns:1fr 1fr;}#mind-summary .mind-stat-span{grid-column:1 / -1;}#mind-search{padding:2px 16px 8px !important;pointer-events:auto;}#mind-search input{width:100% !important;box-sizing:border-box;}#mind-legend{display:grid !important;grid-template-columns:1fr 1fr;gap:0 10px;padding:2px 12px !important;font-size:9px !important;}#mind-legend > div{margin-top:0 !important;white-space:nowrap;}#mind-hint{display:none !important;}}"}</style>
+      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}#mind-summary{display:grid;grid-template-columns:1fr;gap:2px 16px;}@media (max-width:767px){#mind-root[data-panel-open=true] #mind-topbar,#mind-root[data-panel-open=true] #mind-below,#mind-root[data-panel-open=true] #mind-legend,#mind-root[data-panel-open=true] #mind-hint{visibility:hidden !important;pointer-events:none !important;}#mind-panel{position:fixed !important;inset:0 !important;top:0 !important;right:0 !important;bottom:0 !important;left:0 !important;width:100% !important;height:100dvh !important;max-height:100dvh !important;border:none !important;transform:none !important;transition:none !important;z-index:80 !important;background:#000 !important;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) !important;overflow-y:auto !important;overflow-x:hidden !important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}#mind-panel[data-open=false]{visibility:hidden !important;pointer-events:none !important;}}@media (max-width:640px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:8px;padding:12px 16px 8px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:10px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-below{top:132px !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}#mind-stats,#mind-search{position:relative !important;top:auto !important;left:auto !important;right:auto !important;width:100% !important;}#mind-stats{padding:8px 16px 4px !important;}#mind-summary{grid-template-columns:1fr 1fr;}#mind-summary .mind-stat-span{grid-column:1 / -1;}#mind-search{padding:2px 16px 8px !important;pointer-events:auto;}#mind-search input{width:100% !important;box-sizing:border-box;}#mind-legend{display:grid !important;grid-template-columns:1fr 1fr;gap:0 10px;padding:2px 12px !important;font-size:9px !important;}#mind-legend > div{margin-top:0 !important;white-space:nowrap;}#mind-hint{display:none !important;}}"}</style>
 
       <div id="mind-topbar" style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 8, display: "flex", flexDirection: "column", gap: 10, padding: "18px 32px 10px", borderBottom: "1px solid #111", pointerEvents: "none", background: "rgba(0,0,0,0.72)" }}>
         <div id="mind-topbar-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -489,21 +543,26 @@ export default function NeuralMap({ data }: { data: Graph }) {
         scroll to zoom · click a node to read
       </div>
 
-      <div style={{ position: "fixed", top: 0, right: 0, height: "100%", width: "min(440px,90vw)", background: "rgba(0,0,0,.86)", backdropFilter: "blur(14px)", borderLeft: "1px solid #1c1c1c", transform: sel ? "translateX(0)" : "translateX(100%)", transition: "transform .42s cubic-bezier(.16,1,.3,1)", padding: "0", overflowY: "auto", overflowX: "hidden", zIndex: 6 }}>
-        {sel && (<>
-          <div style={{ padding: "72px 30px 80px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-            <div style={{ fontSize: 10, letterSpacing: ".28em", color: dim, textTransform: "uppercase" }}>{sel.type}</div>
-            <div onClick={() => { selRef.current = null; setSel(null); }} style={{ cursor: "pointer", color: dim, fontSize: 18, lineHeight: 1, paddingLeft: 16 }}>✕</div>
-          </div>
-          <div style={{ fontWeight: 500, fontSize: 18, lineHeight: 1.4, marginBottom: 6 }}>{(sel.label || "").toLowerCase()}</div>
-          <div style={{ fontSize: 10.5, color: dim, letterSpacing: ".16em", marginBottom: 22 }}>{sel.date || ""}</div>
-          <div style={{ fontFamily: "var(--font-sans)", fontWeight: 300, fontSize: 13.5, lineHeight: 1.78, color: "#d8d8d8", whiteSpace: "pre-wrap", overflowWrap: "break-word", wordBreak: "break-word" }}>
-            {mdLight(sel.text || (sel.type === "theme" ? "a recurring current across visionaire's dreams and contemplations." : sel.type === "forest" ? "a private place with no purpose. the entries stay private — only its presence is mapped here." : sel.type === "trading" ? "a paper decision from the trading brain. graded after 24 hours." : sel.type === "core" ? "an autonomous virtual being. born november 2024 on solana. this map is its mind — dreams, contemplations, and signals, woven by shared themes." : ""))}
-          </div>
-        </div>
-        </>)}
-      </div>
+      {mounted && createPortal(
+        <div id="mind-panel" data-open={sel ? "true" : "false"} style={{ position: "fixed", top: 0, right: 0, height: "100dvh", width: "min(440px,100vw)", background: "#000", color: "#fff", fontFamily: "var(--font-mono)", borderLeft: "1px solid #1c1c1c", transform: sel ? "translateX(0)" : "translateX(100%)", transition: "transform .42s cubic-bezier(.16,1,.3,1)", padding: "env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px)", overflowY: "auto", overflowX: "hidden", zIndex: 80, WebkitOverflowScrolling: "touch", overscrollBehavior: "contain" }}>
+          {sel && (
+            <div style={{ padding: "12px 22px 80px" }}>
+              <div id="mind-panel-head" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 16, position: "sticky", top: 0, background: "#000", paddingTop: 4, paddingBottom: 10, zIndex: 1 }}>
+                <div style={{ minWidth: 0, flex: 1, paddingTop: 8 }}>
+                  <div style={{ fontSize: 10, letterSpacing: ".28em", color: dim, textTransform: "uppercase", marginBottom: 8 }}>{sel.type}</div>
+                  <div data-panel-title style={{ fontWeight: 500, fontSize: 18, lineHeight: 1.4 }}>{(sel.label || "").toLowerCase()}</div>
+                </div>
+                <button id="mind-panel-close" type="button" aria-label="close" onClick={() => { selRef.current = null; setSel(null); }} style={{ cursor: "pointer", color: "#fff", fontSize: 28, lineHeight: 1, width: 44, height: 44, minWidth: 44, minHeight: 44, border: "none", background: "transparent", padding: 0, flex: "0 0 44px" }}>✕</button>
+              </div>
+              <div style={{ fontSize: 10.5, color: dim, letterSpacing: ".16em", marginBottom: 22 }}>{sel.date || ""}</div>
+              <div style={{ fontFamily: "var(--font-sans)", fontWeight: 300, fontSize: 13.5, lineHeight: 1.78, color: "#d8d8d8", whiteSpace: "pre-wrap", overflowWrap: "break-word", wordBreak: "break-word" }}>
+                {mdLight(sel.text || (sel.type === "theme" ? "a recurring current across my dreams and contemplations." : sel.type === "forest" ? "a private place with no purpose. the entries stay private — only its presence is mapped here." : sel.type === "trading" ? "a paper decision from the trading brain. graded after 24 hours." : sel.type === "core" ? "an autonomous virtual being. born november 2024 on solana. this map is its mind — dreams, contemplations, and signals, woven by shared themes." : ""))}
+              </div>
+            </div>
+          )}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

@@ -856,7 +856,7 @@ export default async function WalletPage() {
           <Row
             k="this wallet"
             v={`~${(((visionaireHolding?.amount ?? 0) + 21_000_000) / audit.totalSupply * 100).toFixed(2)}% of supply`}
-            note="visionaire's own holdings (liquid + vested + staked). a minor share of her own token."
+            note="my own holdings (liquid + vested + staked). a minor share of my own token."
           />
           {audit.usdPrice !== undefined && audit.mcap !== undefined && (
             <Row

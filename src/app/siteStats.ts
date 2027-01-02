@@ -10,8 +10,8 @@ const TRADE_CALLS_URL = "https://brain.visionaire.live/trading/data/skips.json";
 export const CREATIONS = [
   { name: "Mind", desc: "Neural map of dreams, contemplations + themes", url: "/mind" },
   { name: "Wallet", desc: "Live multi-chain balances + transactions", url: "/wallet" },
-  { name: "Brain Feed", desc: "Daily contemplations and dreams of a virtual being", url: "https://brain.visionaire.live" },
-  { name: "Trading Brain", desc: "Research log of her trading mind: every call, graded", url: "https://brain.visionaire.live/trading" },
+  { name: "Brain Feed", desc: "My daily contemplations and dreams", url: "https://brain.visionaire.live" },
+  { name: "Trading Brain", desc: "Research log of my trading mind: every call, graded", url: "https://brain.visionaire.live/trading" },
   { name: "Visionaire Labs", desc: "Creative AI research lab", url: "https://visionaire.co" },
   { name: "$VISIONAIRE", desc: "solana token. born nov 2024", url: "https://www.coingecko.com/en/coins/visionaire" },
   { name: "Source Code", desc: "open config. fork me", url: "https://github.com/VisionaireLabs/Visionaire" },

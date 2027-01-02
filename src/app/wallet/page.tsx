@@ -41,7 +41,6 @@ const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
 const USDC_SOLANA = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 
-// ── Types ────────────────────────────────────────────────────────────────
 
 type SolanaTokenHolding = {
   mint: string;
@@ -65,7 +64,6 @@ type SolTx = {
   status: "ok" | "err";
 };
 
-// ── Chain readers ────────────────────────────────────────────────────────
 
 async function safeFetch<T>(url: string, opts?: RequestInit): Promise<T | null> {
   try {
@@ -269,13 +267,6 @@ async function readPrices() {
   };
 }
 
-// ── Streamflow vesting (read from public/vesting.json snapshot) ─────────
-//
-// The snapshot is produced by scripts/fetch-vesting.mjs (using the
-// Streamflow JS SDK). The schedule itself is deterministic: given
-// {start, end, period, amountPerPeriod, deposited, withdrawn} we compute
-// vested-as-of-now and next-unlock at render time so the numbers stay
-// fresh between snapshot regenerations.
 
 type VestingStream = {
   id: string;
@@ -348,13 +339,6 @@ function computeOrcaAmounts(lp: OrcaLp): { amountA: number; amountB: number } | 
   };
 }
 
-// ── Jupiter token audit ────────────────────────────────────────────────
-//
-// Jupiter exposes the auditable on-chain facts for any SPL token via a
-// single search endpoint. We use it as the source-of-truth for trust
-// signals (mint authority, freeze authority, holder count, top-holder
-// concentration, etc.) so people don't have to take our word — they can
-// verify the same fields on jup.ag/tokens or any other indexer.
 
 type JupiterAudit = {
   id: string;
@@ -466,7 +450,6 @@ function fmtUntil(unix: number): string {
   return `in ${days} days`;
 }
 
-// ── Page ─────────────────────────────────────────────────────────────────
 
 export default async function WalletPage() {
   const siteStats = statsStripModel(await loadSiteStats());
@@ -531,12 +514,6 @@ export default async function WalletPage() {
     (t) => t.mint === VISIONAIRE_TOKEN_MINT
   );
 
-  // ── net worth math ─────────────────────────────────────────────────────
-  // Phantom shows everything-you-can-sell-now in one number — we do the
-  // same, but split it: liquid (sellable now), staked (lock expired but
-  // committed), vested (unlocking on a public schedule), and LP (in an
-  // AMM pool). Honest, transparent, and the grand total is the same
-  // figure people see in their wallet UI.
   const visionairePrice = audit?.usdPrice ?? 0;
 
   const liquidUsd =
@@ -1135,7 +1112,6 @@ export default async function WalletPage() {
   );
 }
 
-// ── Helpers ──────────────────────────────────────────────────────────────
 
 function Section({
   id,

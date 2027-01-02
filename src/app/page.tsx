@@ -122,11 +122,11 @@ export default async function Home() {
           <div><span className="text-white">{days}</span> days alive</div>
           <div><span className="text-white">{site.mind.dreams}</span> dreams</div>
           <div><span className="text-white">{site.mind.contemplations}</span> contemplations</div>
-          <div><span className="text-white">{THEME_COUNT}</span> themes</div>
           <div><span className="text-white">{site.mind.onchain}</span> onchain tx</div>
           <div><span className="text-white">{site.mind.tradeCalls}</span> trade calls</div>
           {site.mind.xPostsPresent ? <div><span className="text-white">{site.mind.xPosts}</span> X posts</div> : null}
           <div><span className="text-white">{site.mind.total}</span> mind</div>
+          <div><span className="text-white">{THEME_COUNT}</span> themes</div>
           <div className="max-[640px]:col-span-2">
             <div><span className="text-white">{site.mind.activity.toLocaleString()}</span> tool calls</div>
             <div className="text-[9px] tracking-[1px] text-[#8a8a8a]">not added: overlaps</div>

@@ -22,23 +22,47 @@ function percentile(values: number[], p: number) {
   return s[i];
 }
 
+function isOutlier(n: any) {
+  const id = String(n.id || "");
+  return isChainId(id) || n.type === "forest" || n.type === "toolcalls" || n.type === "xposts" || n.type === "trading" || n.type === "onchain" || id.startsWith("hub::toolcalls") || id.startsWith("hub::xposts") || id.startsWith("a::");
+}
+
+function centerClusterOnCore(nodes: any[]) {
+  const core = nodes.find((n) => n.id === "core");
+  if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
+  const dreams = nodes.filter((n) => n.type === "dream" && Number.isFinite(n.x) && Number.isFinite(n.y));
+  if (!dreams.length) return;
+  const cx = dreams.reduce((sum, n) => sum + n.x, 0) / dreams.length;
+  const cy = dreams.reduce((sum, n) => sum + n.y, 0) / dreams.length;
+  const dx = core.x - cx, dy = core.y - cy;
+  // The settled dream cloud sits beside the core. Slide it onto the core so
+  // the cluster can fill the width while the view stays centered on the core.
+  for (const n of nodes) {
+    if (n.id === "core" || !Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+    n.x += dx;
+    n.y += dy;
+  }
+}
+
 function compressOutliers(nodes: any[]) {
   const core = nodes.find((n) => n.id === "core");
   if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
   const placed = nodes.filter((n) => n.id !== "core" && Number.isFinite(n.x) && Number.isFinite(n.y));
   const clusterDists = placed
-    .filter((n) => !isChainId(String(n.id)))
+    .filter((n) => !isOutlier(n))
     .map((n) => Math.hypot(n.x - core.x, n.y - core.y));
-  // Start compressing past the body of the dream cluster. A log curve keeps
-  // farther nodes farther out, so the edge stays round instead of snapping flat.
-  const threshold = percentile(clusterDists, 0.9);
-  if (!(threshold > 0)) return;
-  const k = Math.max(threshold * 0.45, 28);
+  const clusterR = Math.max(...clusterDists);
+  if (!(clusterR > 0)) return;
+  // Keep outlier tails just outside the main cluster, with a short
+  // exponential knee so the far edge stays curved instead of snapping flat.
+  const cap = clusterR * 1.08;
+  const knee = Math.max(clusterR * 0.08, 8);
   for (const n of placed) {
+    if (!isOutlier(n)) continue;
     const dx = n.x - core.x, dy = n.y - core.y;
     const d = Math.hypot(dx, dy);
-    if (!(d > threshold)) continue;
-    const compressed = threshold + k * Math.log(1 + (d - threshold) / k);
+    if (!(d > clusterR)) continue;
+    const compressed = clusterR + (cap - clusterR) * (1 - Math.exp(-(d - clusterR) / knee));
     const scale = compressed / d;
     n.x = core.x + dx * scale;
     n.y = core.y + dy * scale;
@@ -108,14 +132,17 @@ function fitGraph(G: any) {
   const safeH = Math.max(80, H - inset.top - inset.bottom);
   const fitScale = Math.min(safeW, safeH) / (maxR * 2);
   let scale = fitScale;
+  let safeCx = inset.left + safeW / 2;
+  let safeCy = inset.top + safeH / 2;
   if (W <= 640) {
-    const target = (W * 0.88) / (maxR * 2);
-    scale = Math.min(fitScale, Math.max(target, fitScale));
-    if (maxR * 2 * fitScale < W * 0.85) scale = fitScale;
-    else scale = Math.min(fitScale, Math.max(target, W * 0.85 / (maxR * 2)));
+    // Fill the width with the bounding circle, then park that circle just
+    // under the summary so the leftover height does not open a gap above it.
+    scale = Math.min(safeW - 8, safeH) / (maxR * 2);
+    const radiusPx = maxR * scale;
+    safeCy = inset.top + 4 + radiusPx;
+    const maxCy = H - inset.bottom - 10 - radiusPx;
+    if (safeCy > maxCy) safeCy = (inset.top + (H - inset.bottom)) / 2;
   }
-  const safeCx = inset.left + safeW / 2;
-  const safeCy = inset.top + safeH / 2;
   G.zoom(scale, 0);
   G.centerAt(
     core.x - (safeCx - W / 2) / scale,
@@ -186,6 +213,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
     const frame = () => {
       if (framed || disposed || !G) return;
       const ns = G.graphData().nodes as any[];
+      centerClusterOnCore(ns);
       compressOutliers(ns);
       separateHubs(ns);
       if (elRef.current) {
@@ -195,7 +223,9 @@ export default function NeuralMap({ data }: { data: Graph }) {
       fitGraph(G);
       snapshot();
       framed = true;
-      G.d3AlphaMin(0);
+      // Freeze the settled layout so later ticks cannot pull the tails back out.
+      // Pointer down lowers alphaMin again so a drag can reheat the simulation.
+      G.d3AlphaMin(1);
       setReady(true);
     };
 
@@ -335,7 +365,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
       });
       ro.observe(elRef.current);
 
-      const onPointerDown = () => { pointerDown = true; };
+      const onPointerDown = () => { pointerDown = true; if (G) G.d3AlphaMin(0); };
       const onPointerMove = () => { if (pointerDown && !dragging) panning = true; };
       const onPointerUp = () => { pointerDown = false; panning = false; };
       elRef.current.addEventListener("pointerdown", onPointerDown, { passive: true });
@@ -346,8 +376,12 @@ export default function NeuralMap({ data }: { data: Graph }) {
         if (disposed) return;
         if (!framed) frame();
         else if (awaitingResnapshot && !dragging) {
+          centerClusterOnCore(G.graphData().nodes as any[]);
           compressOutliers(G.graphData().nodes as any[]);
+          separateHubs(G.graphData().nodes as any[]);
+          fitGraph(G);
           snapshot();
+          G.d3AlphaMin(1);
           awaitingResnapshot = false;
         }
       });

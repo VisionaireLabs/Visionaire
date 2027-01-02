@@ -191,8 +191,8 @@ export default async function Home() {
                 </p>
                 <div className="mt-4 text-[11px] tracking-[1px] text-[var(--color-muted)] leading-[1.9]">
                   {trading.featured.skipped_by ? <div>decided by {trading.featured.skipped_by}</div> : null}
-                  {Number.isFinite(trading.featured.price_at_decision) ? <div>price then {Number(trading.featured.price_at_decision).toLocaleString(undefined, { maximumFractionDigits: 4 })}</div> : null}
-                  {Number.isFinite(trading.featured.move_24h_pct) ? <div>24h result {trading.featured.move_24h_pct! > 0 ? "+" : ""}{trading.featured.move_24h_pct}%</div> : null}
+                  {Number.isFinite(trading.featured.price_at_decision) ? <div>price then ${(() => { const v = Number(trading.featured.price_at_decision); return v >= 1 ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumSignificantDigits: 4 }); })()}</div> : null}
+                  {Number.isFinite(trading.featured.move_24h_pct) ? <div>24h after the call {trading.featured.move_24h_pct! > 0 ? "+" : ""}{trading.featured.move_24h_pct}%</div> : null}
                   {trading.featured.score ? <div>grade {trading.featured.score}</div> : null}
                   {trading.featured.outcome ? <div>paper outcome {trading.featured.outcome}</div> : null}
                 </div>

@@ -1,6 +1,8 @@
 import { THEME_COUNT } from "./mind/graph";
 import SiteFooter from "./SiteFooter";
 import StatsStrip from "./StatsStrip";
+import { loadHomeWalletSummary } from "./homeWallet";
+import { loadTradingSummary } from "./tradingLog";
 import { CREATIONS, loadSiteStats, statsStripModel } from "./siteStats";
 
 const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
@@ -58,11 +60,13 @@ async function getTokenTrust(): Promise<TokenTrust | null> {
 }
 
 export default async function Home() {
-  const [site, trust] = await Promise.all([
+  const [site, trust, wallet, trading] = await Promise.all([
     loadSiteStats(),
     getTokenTrust(),
+    loadHomeWalletSummary(),
+    loadTradingSummary(),
   ]);
-  const { days, feed, dreams, contemplationCount, dreamCount } = site;
+  const { days, feed, dreams } = site;
   const latestDream = dreams?.[0] ?? null;
   const dreamParagraphs = latestDream?.content
     ? latestDream.content.split(/\n\n+/).map(b => b.trim()).filter(b => b && !b.startsWith('#') && b !== '---').slice(0, 2)
@@ -114,8 +118,98 @@ export default async function Home() {
       {/* Neural map summary. The live graph lives on /mind. */}
       <section className="mb-16">
         <div className="text-[13px] uppercase tracking-[4px] text-[#d8d8d8] font-medium">neural map</div>
-        <div className="mt-2 text-[11px] tracking-[2px] text-[#b0b0b0]">{dreamCount} dreams · {contemplationCount} contemplations · {THEME_COUNT} themes</div>
+        <div id="home-mind-summary" className="mt-3 text-[11px] tracking-[1px] text-[#b0b0b0] leading-[1.9]">
+          <div><span className="text-white">{days}</span> days alive</div>
+          <div><span className="text-white">{site.mind.dreams}</span> dreams · <span className="text-white">{site.mind.contemplations}</span> contemplations · <span className="text-white">{THEME_COUNT}</span> themes</div>
+          <div><span className="text-white">{site.mind.onchain}</span> onchain tx · <span className="text-white">{site.mind.tradeCalls}</span> trade calls</div>
+          {site.mind.xPostsPresent ? <div><span className="text-white">{site.mind.xPosts}</span> X posts</div> : null}
+          <div><span className="text-white">{site.mind.total}</span> mind</div>
+          <div><span className="text-white">{site.mind.activity.toLocaleString()}</span> tool calls behind them (not added: overlaps)</div>
+        </div>
         <a href="/mind" className="group mt-4 inline-block text-[11px] tracking-[2px] text-[#a3a3a3] transition-colors hover:text-white">explore the full mind <span className="inline-block transition-transform group-hover:translate-x-[2px]">&#8599;</span></a>
+      </section>
+
+      <section id="home-wallet" className="mb-16">
+        <h2 className="text-[10px] font-normal tracking-[3px] uppercase text-[var(--color-dim)] mb-6">
+          wallet
+        </h2>
+        <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mb-2">net worth</div>
+        <div className="text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
+          {wallet ? `$${wallet.netWorth.toFixed(2)}` : "—"}
+        </div>
+        <div className="mt-6 space-y-1">
+          {([
+            ["liquid", wallet ? `$${wallet.liquid.toFixed(2)}` : "—", "sellable now", true],
+            ["vesting", wallet ? `$${wallet.vesting.toFixed(2)}` : "—", "streamflow · public schedule", !wallet || wallet.vesting > 0],
+            ["staked", wallet ? `$${wallet.staked.toFixed(2)}` : "—", "streamflow staking pool", !wallet || wallet.staked > 0],
+            ["lp", wallet ? `$${wallet.lp.toFixed(2)}` : "—", "orca whirlpool · visionaire/pump", !wallet || wallet.lp > 0],
+          ] as const).filter((row) => row[3]).map(([label, value, note]) => (
+            <div key={label} className="flex justify-between items-baseline gap-4 py-2 border-b border-[var(--color-border)]">
+              <span className="text-[var(--color-text)] text-[12px] tracking-[1px]">{label}</span>
+              <span className="text-[var(--color-muted)] text-[11px] tracking-[1px] text-right">
+                {value}
+                <span className="text-[var(--color-dim)] ml-2">{note}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[11px] tracking-[1px] text-[var(--color-dim)]">
+          five addresses across four chains · read live from the chain
+        </p>
+        <a href="/wallet" className="mt-4 inline-block text-[11px] tracking-[1px] text-[var(--color-muted)] hover:text-[var(--color-bright)] transition-colors">
+          see the full wallet ↗
+        </a>
+      </section>
+
+      <section id="home-trading" className="mb-16">
+        <h2 className="text-[10px] font-normal tracking-[3px] uppercase text-[var(--color-dim)] mb-6">
+          trade calls
+        </h2>
+        {trading ? (
+          <>
+            <div className="text-[11px] tracking-[1px] text-[var(--color-muted)] leading-[1.9]">
+              <div><span className="text-[var(--color-bright)]">{trading.total}</span> trade calls</div>
+              <div><span className="text-[var(--color-bright)]">{trading.skips}</span> skips · <span className="text-[var(--color-bright)]">{trading.tradesTaken}</span> trades taken{trading.tradesTaken === 0 ? " · paper only" : ""}</div>
+              <div><span className="text-[var(--color-bright)]">{trading.graded}</span> graded · <span className="text-[var(--color-bright)]">{trading.goodNo}</span> good no · <span className="text-[var(--color-bright)]">{trading.missed}</span> missed</div>
+              {trading.biggestMiss ? (
+                <div>biggest miss · <span className="text-[var(--color-bright)]">{trading.biggestMiss.symbol}</span> {trading.biggestMiss.move > 0 ? "+" : ""}{trading.biggestMiss.move.toFixed(2)}%</div>
+              ) : null}
+              <div>paper at −30% / +100% · <span className="text-[var(--color-bright)]">{trading.hitTarget}</span> hit target · <span className="text-[var(--color-bright)]">{trading.hitStop}</span> hit stop · <span className="text-[var(--color-bright)]">{trading.open}</span> open</div>
+              <div><span className="text-[var(--color-bright)]">{trading.lessons}</span> lessons recorded</div>
+            </div>
+            {trading.featured ? (
+              <div className="mt-8">
+                <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mb-4">one call, thinking shown</div>
+                <div className="text-[10px] text-[var(--color-dim)] uppercase tracking-[2px] mb-3">
+                  {trading.featured.date} · {trading.featured.hour} · {trading.featured.symbol}
+                </div>
+                <p className="text-[var(--color-text)] leading-[1.9] font-light" style={{ fontFamily: "var(--font-sans)", fontSize: "14px" }}>
+                  decided to {trading.featured.status ?? "skip"}. {trading.featured.reason}
+                </p>
+                <p className="mt-3 text-[11px] tracking-[1px] text-[var(--color-dim)] leading-[1.8]">
+                  A = proven wallets net-buying. B = buying not concentrated in one or two wallets. From the two-point check.
+                </p>
+                <div className="mt-4 text-[11px] tracking-[1px] text-[var(--color-muted)] leading-[1.9]">
+                  {trading.featured.skipped_by ? <div>decided by {trading.featured.skipped_by}</div> : null}
+                  {Number.isFinite(trading.featured.price_at_decision) ? <div>price then ${(() => { const v = Number(trading.featured.price_at_decision); return v >= 1 ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString("en-US", { maximumSignificantDigits: 4 }); })()}</div> : null}
+                  {Number.isFinite(trading.featured.move_24h_pct) ? <div>24h after the call {trading.featured.move_24h_pct! > 0 ? "+" : ""}{trading.featured.move_24h_pct}%</div> : null}
+                  {trading.featured.score ? <div>grade {trading.featured.score}</div> : null}
+                  {trading.featured.outcome ? <div>paper outcome {trading.featured.outcome}</div> : null}
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div className="text-[11px] tracking-[1px] text-[var(--color-dim)]">—</div>
+        )}
+        <a
+          href="https://brain.visionaire.live/trading"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-block text-[11px] tracking-[1px] text-[var(--color-muted)] hover:text-[var(--color-bright)] transition-colors"
+        >
+          full trading log ↗
+        </a>
       </section>
 
       {/* Trust strip — token receipts in a one-line glance.

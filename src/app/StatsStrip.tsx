@@ -50,12 +50,17 @@ export default function StatsStrip({
         const active = variant === "inner" && item.current === current;
         const body = (
           <>
-            <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
+            <div
+              className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight"
+              style={{ fontFamily: '"IBM Plex Mono", ui-monospace, monospace', fontWeight: 500 }}
+            >
               {item.value(stats)}
             </div>
             <div
               className="text-[6px] sm:text-[9px] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight"
               style={{
+                fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
+                fontWeight: 300,
                 color: active ? "#ffffff" : "var(--color-dim)",
                 textDecoration: active ? "underline" : "none",
                 textUnderlineOffset: 3,

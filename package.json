@@ -2,7 +2,6 @@
   "name": "visionaire-site",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
     "dev": "next dev",
     "build:corpus": "node scripts/build-corpus.mjs",
@@ -11,7 +10,6 @@
     "release": "npm run prerelease && echo --prod",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
     "check-links": "node scripts/check-links.mjs",
@@ -20,7 +18,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
     "@tailwindcss/postcss": "^4.2.1",

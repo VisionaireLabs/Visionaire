@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { buildGraph } from "./graph";
-import { loadMindLifetime, loadWalletTxCounts } from "./lifetime";
+import { loadSiteStats, statsStripModel } from "../siteStats";
 import NeuralMap from "./NeuralMap";
 
 export const metadata: Metadata = {
@@ -8,12 +8,7 @@ export const metadata: Metadata = {
   description: "A living monochrome map of Visionaire's mind — dreams, contemplations and signals woven by shared themes.",
 };
 
-export const revalidate = 1800;
-
-const DREAMS_URL = "https://brain.visionaire.live/dreams/data.json";
-const CONTEMPS_URL = "https://brain.visionaire.live/contemplations/data.json";
-const FEED_URL = "https://brain.visionaire.live/feed.json";
-const TRADES_URL = "https://brain.visionaire.live/trading/data/skips.json";
+export const dynamic = "force-dynamic";
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -129,26 +124,16 @@ async function getOnchain() {
 }
 
 export default async function MindPage() {
-  const [dreamsRaw, contempsRaw, feedRaw, tradesRaw, onchain, wallets] = await Promise.all([
-    sf<any[]>(DREAMS_URL),
-    sf<any[]>(CONTEMPS_URL),
-    sf<any>(FEED_URL, { cache: "no-store" }),
-    sf<any[]>(TRADES_URL),
+  const [site, onchain] = await Promise.all([
+    loadSiteStats(),
     getOnchain(),
-    loadWalletTxCounts(),
   ]);
-  const dreams = dreamsRaw ?? [];
-  const contemps = contempsRaw ?? [];
-  const feed = feedRaw ?? { stats: {}, feed: [] };
-  const trades = Array.isArray(tradesRaw) ? tradesRaw : [];
-  const mind = await loadMindLifetime({
-    dreams,
-    contemplations: contemps,
-    trades,
-    feed,
-    wallets,
-  });
+  const dreams = site.dreams ?? [];
+  const contemps = site.contemps ?? [];
+  const feed = site.feed ?? { stats: {}, feed: [] };
+  const trades = site.tradeCalls;
+  const mind = site.mind;
   const graph = buildGraph(dreams, contemps, feed, onchain as any, trades, mind);
-  graph.meta = { ...graph.meta, lifetime: mind };
+  graph.meta = { ...graph.meta, lifetime: mind, siteStats: statsStripModel(site) };
   return <NeuralMap data={graph} />;
 }

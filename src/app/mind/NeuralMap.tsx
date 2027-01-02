@@ -83,11 +83,14 @@ function safeInsets(width: number, height: number) {
   const topbar = document.getElementById("mind-topbar")?.getBoundingClientRect();
   const mobile = width < 680;
   if (mobile) {
+    const legend = document.getElementById("mind-legend")?.getBoundingClientRect();
+    const search = document.getElementById("mind-search")?.getBoundingClientRect();
+    const chromeBottom = Math.max(stats?.bottom ?? 0, search?.bottom ?? 0);
     return {
-      left: 18,
-      top: Math.ceil((stats?.bottom ?? 280) + 16),
-      right: 18,
-      bottom: 250,
+      left: 10,
+      top: Math.ceil((chromeBottom || 280) + 8),
+      right: 10,
+      bottom: Math.ceil((legend?.height ?? 92) + 10),
     };
   }
   return {
@@ -114,7 +117,19 @@ function fitGraph(G: any) {
   const inset = safeInsets(W, H);
   const safeW = Math.max(80, W - inset.left - inset.right);
   const safeH = Math.max(80, H - inset.top - inset.bottom);
-  const scale = Math.min(safeW, safeH) / (maxR * 2);
+  let scale = Math.min(safeW, safeH) / (maxR * 2);
+  if (W < 680) {
+    const placed = nodes.filter((n) => n.id !== "core" && Number.isFinite(n.x) && Number.isFinite(n.y));
+    const body = placed.map((n) => Math.hypot(n.x - core.x, n.y - core.y)).sort((a, b) => a - b);
+    const bodyR = body[Math.min(body.length - 1, Math.floor(body.length * 0.9))] || maxR;
+    const target = (W * 0.78) / Math.max(bodyR * 2, 1);
+    const fitAll = Math.min(safeW, safeH) / (maxR * 2);
+    scale = Math.min(Math.max(target, fitAll), fitAll);
+    if (bodyR * 2 * fitAll < W * 0.75) scale = Math.min(target, fitAll * 1.35);
+    // Keep every node inside the viewport even if the cluster is asked to fill 75% of the width.
+    const maxScale = Math.min((W - 16) / (maxR * 2), (H - inset.top - inset.bottom) / (maxR * 2));
+    scale = Math.min(Math.max(scale, Math.min(target, maxScale)), maxScale);
+  }
   const safeCx = inset.left + safeW / 2;
   const safeCy = inset.top + safeH / 2;
   G.zoom(scale, 0);
@@ -169,7 +184,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
       const now = Date.now();
       const dt = lastFrame ? now - lastFrame : 0;
       lastFrame = now;
-      if (dragging || hovering || panning || awaitingResnapshot) return;
+      if (dragging || hovering || panning || pointerDown || awaitingResnapshot) return;
       rotElapsed += dt;
       const ang = rotElapsed * 0.00008;
       const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -264,14 +279,14 @@ export default function NeuralMap({ data }: { data: Graph }) {
             || (n.type === "theme" && !mobile && !zoomedOut)
             || (scale > 3 && n.type === "contemplation")
             || scale > 6;
-          if (showLabel) {
-            const base = n.type === "core" ? 13 : n.type === "theme" ? 9 : 7.5;
+          if (showLabel && n.type !== "core") {
+            const base = n.type === "theme" ? 9 : 7.5;
             const floor = (!mobile && scale >= 1.1) ? 10 : Math.min(base, 8);
             const size = Math.min(Math.max(base, floor), 22) / scale;
-            ctx.font = (n.type === "core" ? 500 : 300) + " " + size + "px 'IBM Plex Mono', monospace";
+            ctx.font = "300 " + size + "px 'IBM Plex Mono', monospace";
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
             ctx.globalAlpha = dim ? 0.15 : n.type === "dream" ? 0.8 : 1;
-            ctx.fillStyle = n.type === "core" ? "#fff" : n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : n.type === "toolcalls" ? "#c8c8c8" : n.type === "xposts" ? "#aaa" : "#777";
+            ctx.fillStyle = n.type === "theme" ? "#d8d8d8" : n.type === "contemplation" ? "#b0b0b0" : n.type === "dream" ? "#888" : n.type === "activity" ? "#666" : n.type === "forest" ? "#7e9c84" : n.type === "trading" ? "#9a9a9a" : n.type === "toolcalls" ? "#c8c8c8" : n.type === "xposts" ? "#aaa" : "#777";
             const txt = (n.label || "").length > 42 ? n.label.slice(0, 40) + "..." : n.label || "";
             ctx.fillText(txt.toLowerCase(), n.x, n.y + r + size * 0.9);
             ctx.globalAlpha = 1;
@@ -286,7 +301,29 @@ export default function NeuralMap({ data }: { data: Graph }) {
         .onBackgroundClick(() => { selRef.current = null; setSel(null); })
         .onNodeDrag(() => { dragging = true; awaitingResnapshot = true; })
         .onNodeDragEnd(() => { dragging = false; awaitingResnapshot = true; })
-        .onRenderFramePre(() => { applyRotation(); });
+        .onRenderFramePre(() => { applyRotation(); })
+        .onRenderFramePost((ctx: CanvasRenderingContext2D, scale: number) => {
+          const core = (G.graphData().nodes as any[]).find((n) => n.id === "core");
+          if (!core || !Number.isFinite(core.x) || !Number.isFinite(core.y)) return;
+          const r = Math.sqrt(core.val || 3) * 2.0;
+          const mobile = (elRef.current?.clientWidth || window.innerWidth) < 680;
+          const floor = (!mobile && scale >= 1.1) ? 10 : 8;
+          const size = Math.min(Math.max(13, floor), 22) / scale;
+          const label = ((core.label || "visionaire") as string).toLowerCase();
+          const y = core.y + r + size * 0.9;
+          ctx.save();
+          ctx.font = "500 " + size + "px 'IBM Plex Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineJoin = "round";
+          ctx.miterLimit = 2;
+          ctx.lineWidth = Math.max(3.2, size * 0.42);
+          ctx.strokeStyle = "rgba(0,0,0,0.94)";
+          ctx.strokeText(label, core.x, y);
+          ctx.fillStyle = "#fff";
+          ctx.fillText(label, core.x, y);
+          ctx.restore();
+        });
 
       G.d3Force("charge").strength(-90);
       G.d3Force("link")
@@ -337,7 +374,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
         if (disposed || framed || !G) return;
         // Stop the initial layout without leaving alphaMin high, or later drags
         // cannot reheat the simulation and clusters stop following the pointer.
-        G.d3AlphaMin(1);
+        if (!framed) G.d3AlphaMin(1);
       }, 2200);
       const fallback = window.setTimeout(() => frame(), 8600);
 
@@ -375,7 +412,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "#000", color: "#fff", fontFamily: "var(--font-mono)", overflow: "hidden" }}>
       <div ref={elRef} style={{ position: "absolute", inset: 0, opacity: ready ? 1 : 0, transition: "opacity .9s ease" }} />
-      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}@media (max-width:680px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:12px;padding:16px 20px 10px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:14px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-stats,#mind-search{top:168px !important;}}"}</style>
+      <style>{"@keyframes neuralBreathe{0%,100%{background:#000}50%{background:#fff}}@media (max-width:680px){#mind-topbar{flex-direction:column !important;align-items:stretch !important;gap:8px;padding:12px 16px 8px !important;}#mind-topbar-row{flex-direction:column !important;align-items:flex-start !important;gap:10px;}#mind-nav{width:100%;justify-content:space-between !important;gap:12px !important;}#mind-nav a,#mind-nav span{letter-spacing:1.5px !important;}#mind-below{top:132px !important;display:flex !important;flex-direction:column !important;align-items:stretch !important;}#mind-stats,#mind-search{position:relative !important;top:auto !important;left:auto !important;right:auto !important;width:100% !important;}#mind-stats{padding:8px 16px 4px !important;}#mind-search{padding:2px 16px 8px !important;pointer-events:auto;}#mind-search input{width:100% !important;box-sizing:border-box;}#mind-legend{display:grid !important;grid-template-columns:1fr 1fr;gap:0 10px;padding:2px 12px !important;font-size:9px !important;}#mind-legend > div{margin-top:0 !important;white-space:nowrap;}#mind-hint{display:none !important;}}"}</style>
 
       <div id="mind-topbar" style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 8, display: "flex", flexDirection: "column", gap: 10, padding: "18px 32px 10px", borderBottom: "1px solid #111", pointerEvents: "none", background: "rgba(0,0,0,0.72)" }}>
         <div id="mind-topbar-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -391,12 +428,17 @@ export default function NeuralMap({ data }: { data: Graph }) {
           ))}
         </nav>
         </div>
-        {siteStats ? <StatsStrip stats={siteStats} current="mind" /> : null}
+        {siteStats ? (
+          <div style={{ width: "100%", maxWidth: 640, margin: "0 auto", pointerEvents: "auto" }}>
+            <StatsStrip stats={siteStats} current="mind" />
+          </div>
+        ) : null}
       </div>
 
-      <div id="mind-stats" style={{ position: "fixed", top: 128, left: 0, padding: "22px 26px", pointerEvents: "none", zIndex: 5 }}>
+      <div id="mind-below" style={{ position: "fixed", inset: 0, zIndex: 5, pointerEvents: "none" }}>
+      <div id="mind-stats" style={{ position: "absolute", top: 118, left: 0, padding: "16px 26px", pointerEvents: "none" }}>
         <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".18em" }}>neural map</div>
-        <div style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
+        <div id="mind-summary" style={{ fontWeight: 300, fontSize: 10.5, color: dim, letterSpacing: ".12em", marginTop: 14, lineHeight: 1.9 }}>
           <b style={{ color: "#fff" }}>{stats.daysAlive ?? ""}</b> days alive<br />
           <b style={{ color: "#fff" }}>{lifetime.dreams ?? counts.dreams ?? 0}</b> dreams · <b style={{ color: "#fff" }}>{lifetime.contemplations ?? counts.contemplations ?? 0}</b> contemplations<br />
           <b style={{ color: "#fff" }}>{lifetime.onchain ?? 0}</b> onchain tx · <b style={{ color: "#fff" }}>{lifetime.tradeCalls ?? counts.trading ?? 0}</b> trade calls
@@ -406,12 +448,13 @@ export default function NeuralMap({ data }: { data: Graph }) {
         </div>
       </div>
 
-      <div id="mind-search" style={{ position: "fixed", top: 128, right: 0, padding: "22px 26px", zIndex: 5 }}>
+      <div id="mind-search" style={{ position: "absolute", top: 118, right: 0, padding: "16px 26px", pointerEvents: "auto" }}>
         <input onChange={(e) => onSearch(e.target.value)} placeholder="search the mind..." autoComplete="off"
           style={{ background: "transparent", border: "none", borderBottom: "1px solid #1c1c1c", color: "#fff", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: ".12em", padding: "6px 2px", width: 170, outline: "none" }} />
       </div>
+      </div>
 
-      <div style={{ position: "fixed", bottom: 0, left: 0, padding: "22px 26px", fontSize: 10, color: dim, letterSpacing: ".1em", zIndex: 5, pointerEvents: "none" }}>
+      <div id="mind-legend" style={{ position: "fixed", bottom: 0, left: 0, padding: "22px 26px", fontSize: 10, color: dim, letterSpacing: ".1em", zIndex: 5, pointerEvents: "none" }}>
         {[["#fff", "being"], ["#d8d8d8", "theme"], ["#b0b0b0", "contemplation"], ["#888", "dream"], ["#7e9c84", "forest"], ["#666", "activity"], ["#c8c8c8", "tool calls"], ["#9a9a9a", "trading"], ["#aaa", "x posts"], ["#444", "onchain"]].map(([c, l]) => (
           <div key={l} style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 8 }}>
             <span style={{ width: 9, height: 9, borderRadius: "50%", background: c as string, display: "inline-block" }} /> {l}
@@ -419,7 +462,7 @@ export default function NeuralMap({ data }: { data: Graph }) {
         ))}
       </div>
 
-      <div style={{ position: "fixed", bottom: 0, right: 0, padding: "22px 26px", fontSize: 9.5, color: "#9a9a9a", letterSpacing: ".14em", textAlign: "right", lineHeight: 2, zIndex: 5, pointerEvents: "none" }}>
+      <div id="mind-hint" style={{ position: "fixed", bottom: 0, right: 0, padding: "22px 26px", fontSize: 9.5, color: "#9a9a9a", letterSpacing: ".14em", textAlign: "right", lineHeight: 2, zIndex: 5, pointerEvents: "none" }}>
         scroll to zoom · click a node to read
       </div>
 

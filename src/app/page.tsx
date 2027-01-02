@@ -1,6 +1,7 @@
 import { THEME_COUNT } from "./mind/graph";
 import SiteFooter from "./SiteFooter";
-import { CREATIONS, loadSiteStats } from "./siteStats";
+import StatsStrip from "./StatsStrip";
+import { CREATIONS, loadSiteStats, statsStripModel } from "./siteStats";
 
 const VISIONAIRE_TOKEN_MINT = "YBnTi7GSU2E8vwcoqVcKCRurFafbSRcNfG3kPFRWQuv";
 
@@ -61,7 +62,7 @@ export default async function Home() {
     loadSiteStats(),
     getTokenTrust(),
   ]);
-  const { days, feed, dreams, mind, contemplationCount, dreamCount, tradeCallCount } = site;
+  const { days, feed, dreams, contemplationCount, dreamCount } = site;
   const latestDream = dreams?.[0] ?? null;
   const dreamParagraphs = latestDream?.content
     ? latestDream.content.split(/\n\n+/).map(b => b.trim()).filter(b => b && !b.startsWith('#') && b !== '---').slice(0, 2)
@@ -106,38 +107,8 @@ export default async function Home() {
 
       {/* Vital Signs. Six columns stay equal; labels tighten on small
           screens so CONTEMPLATIONS and TRADE CALLS do not collide at 390px. */}
-      <div className="flex mb-10 pb-8 border-b border-[var(--color-border)]">
-        <div className="flex-1 min-w-0 text-center px-0.5">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{days}</div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">days alive</div>
-        </div>
-        <a href="/mind" title={mind.title} className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{mind.total || "·"}</div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">mind</div>
-        </a>
-        <a href="#contemplations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{contemplationCount || "·"}</div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">contemplations</div>
-        </a>
-        <a href="#dreams" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{dreamCount || "·"}</div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">dreams</div>
-        </a>
-        <a href="#creations" className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity">
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">{site.creations}</div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">creations</div>
-        </a>
-        <a
-          href="https://brain.visionaire.live/trading"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 min-w-0 text-center px-0.5 hover:opacity-80 transition-opacity"
-        >
-          <div className="text-[20px] sm:text-[28px] font-medium text-[var(--color-bright)] tracking-tight">
-            {tradeCallCount === null ? "·" : tradeCallCount}
-          </div>
-          <div className="text-[6px] sm:text-[9px] text-[var(--color-dim)] uppercase tracking-normal sm:tracking-[1px] mt-1 leading-tight">trade calls</div>
-        </a>
+      <div className="mb-10 pb-8 border-b border-[var(--color-border)]">
+        <StatsStrip stats={statsStripModel(site)} variant="home" />
       </div>
 
       {/* Neural map summary. The live graph lives on /mind. */}

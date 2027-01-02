@@ -603,7 +603,7 @@ export default async function WalletPage() {
         </Link>
       </header>
 
-      <div className="mb-12 pb-5 border-b border-[var(--color-border)]">
+      <div className="mb-8 pb-5 border-b border-[var(--color-border)]">
         <StatsStrip stats={siteStats} current="wallet" />
       </div>
 

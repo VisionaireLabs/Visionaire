@@ -36,7 +36,6 @@ interface DeckStore {
   initialize: (config: Partial<DeckConfig>) => void;
   addAgent: (agent: AgentConfig) => void;
   removeAgent: (agentId: string) => void;
-  reorderColumns: (order: string[]) => void;
   sendMessage: (agentId: string, text: string, attachments?: PendingAttachment[]) => Promise<void>;
   setAgentStatus: (agentId: string, status: AgentStatus) => void;
   appendMessageChunk: (agentId: string, runId: string, chunk: string) => void;
@@ -139,8 +138,6 @@ export const useDeckStore = create<DeckStore>()(
       };
     });
   },
-
-  reorderColumns: (order) => set({ columnOrder: order }),
 
   sendMessage: async (agentId, text, pendingAttachments?) => {
     const { client, sessions } = get();
